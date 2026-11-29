@@ -327,7 +327,7 @@ function writeBatch(db) {
   }
   var f = { set: function () { return f; }, update: function () { return f; }, delete: function () { return f; }, commit: function () { return Promise.reject(VIEWERR()); } }; return f;
 }
-var APP_VERSION = '4.21', RULES_VERSION = '2.43';   /* shown in Settings; the deploy zip and the rules file carry the same numbers */
+var APP_VERSION = '4.22', RULES_VERSION = '2.43';   /* shown in Settings; the deploy zip and the rules file carry the same numbers */
 /* ---------- the workplace settings (places/{pid}/config/main); until it is read, Couva's own values are used ---------- */
 var DEFAULT_CFG = {
   shifts: [{ name: 'Black', color: '#14181C' }, { name: 'White', color: '#FFFFFF' }, { name: 'Blue', color: '#1F6FA8' }, { name: 'Red', color: '#C7361F' }],
@@ -3118,9 +3118,9 @@ function shortAllList() {   /* every shift and what it still owes for shortages,
     return { wk: w, short: sh, repaid: rp, owed: Math.max(0, r2(sh - rp)) };
   });
 }
-function handoverLists(ow, sl) {   /* undefined = an older handover that did not keep the lists. One card: the shifts' shortages on top (colour pills), the people who owe on credit below */
+function handoverLists(ow, sl, live) {   /* undefined = an older handover that did not keep the lists. One card: the shifts' shortages on top (colour pills), the people who owe on credit below */
   if (!Array.isArray(ow) && !Array.isArray(sl)) return '';
-  var h = '<div class="card sum"><h2>Still owed when it was handed over</h2><div class="muted" style="margin:-4px 0 4px">Every shift and everyone who owes, whoever worked the shift</div>';
+  var h = '<div class="card sum"><h2>' + (live ? 'Still owed now' : 'Still owed when it was handed over') + '</h2><div class="muted" style="margin:-4px 0 4px">Every shift and everyone who owes, whoever worked the shift' + (live ? ' · as of ' + new Date().toLocaleString() : '') + '</div>';
   if (Array.isArray(sl)) {
     var st = r2(sl.reduce(function (a, x) { return a + x.owed; }, 0));
     h += '<p class="flab">Shortages · by shift</p>' + sl.map(function (x) { return '<div><span>' + wsw(x.wk) + (x.short || x.repaid ? '<div class="muted">short ' + money(x.short) + ' · repaid ' + money(x.repaid) + '</div>' : '') + '</span><b style="color:' + (x.owed > 0 ? 'var(--exp)' : 'var(--ok)') + '">' + money(x.owed) + '</b></div>'; }).join('') + '<div class="t"><span>Total shortages</span><span style="color:' + (st > 0 ? 'var(--exp)' : 'var(--ok)') + '">' + money(st) + '</span></div>';
@@ -4186,7 +4186,7 @@ function recordHtml(d, evs, h) {
   var result = acc && gp ? '<div class="card sum"><h2>Result</h2>' + line(esc(wk) + ' shift: everything matched', '$0', 'var(--ok)') + line('Items sold in the gap (' + esc(gp.wk) + ')', money(gp.gapSales || 0)) + line('Cash short against ' + esc(gp.wk), money(gp.cashShort || 0), gp.cashShort > 0 ? 'var(--exp)' : 'var(--ok)') + '</div>' : acc ? '<div class="card sum"><h2>Result</h2>' + line('Shortage from this handover', money(d.short || 0), d.short > 0 ? 'var(--exp)' : 'var(--ok)') + line('Repaid so far (all shortages)', money(so.repaid), 'var(--ok)') + '<div><span>' + wsw(wk) + ' still owes (all shortages)</span><b style="color:' + (so.owed > 0 ? 'var(--exp)' : 'var(--ok)') + '">' + money(so.owed) + '</b></div></div>' : '';
   HREC = { d: d, h: h, rows: rows };
   setTimeout(function () { spentLoad(d); }, 400);
-  return '<h2>Handover record</h2>' + head + '' + (gp ? gapBanner(gp, d.wk) : gapMoveCard(d)) + corrNote(d) + corrBanner(d) + (fixOpts(d, h).length ? '<div class="noprint" style="margin:-4px 0 10px;text-align:right"><button class="btn sec sm" data-act="fixmenu" data-id="' + esc(d.id || '') + '">✎ Fix a mistake</button></div>' : '') + sumCard + cash + shopC + storC + notesCardsHtml(evs, rows) + soldF + sum + (h && h.stored && h.stored.length ? storedBreakHtml(h.stored, h.storedTotal, 'rec') : '') + sealRecordHtml(h) + handoverLists(d.owedBy, d.openShort) + tr + edC + (d.notes ? '<div class="card"><label>Remarks</label>' + esc(d.notes) + '</div>' : '') + entF + sigs + result + '<div class="row noprint" style="gap:8px"><button class="btn grow" data-act="rccopy">Copy</button><button class="btn grow" data-act="rcshare">Share</button><button class="btn grow" data-act="rcprint">Print</button></div>';
+  return '<h2>Handover record</h2>' + head + '' + (gp ? gapBanner(gp, d.wk) : gapMoveCard(d)) + corrNote(d) + corrBanner(d) + (fixOpts(d, h).length ? '<div class="noprint" style="margin:-4px 0 10px;text-align:right"><button class="btn sec sm" data-act="fixmenu" data-id="' + esc(d.id || '') + '">✎ Fix a mistake</button></div>' : '') + sumCard + cash + shopC + storC + notesCardsHtml(evs, rows) + soldF + sum + (h && h.stored && h.stored.length ? storedBreakHtml(h.stored, h.storedTotal, 'rec') : '') + sealRecordHtml(h) + handoverLists(owingList(), shortAllList(), true) + tr + edC + (d.notes ? '<div class="card"><label>Remarks</label>' + esc(d.notes) + '</div>' : '') + entF + sigs + result + '<div class="row noprint" style="gap:8px"><button class="btn grow" data-act="rccopy">Copy</button><button class="btn grow" data-act="rcshare">Share</button><button class="btn grow" data-act="rcprint">Print</button></div>';
 }
 
 /* ---------- the president moves a shortage to the shift that skipped the handover (when it was recorded against the shift that handed over) ---------- */
@@ -4286,8 +4286,9 @@ function recordText() {
   L.push('', 'CASH', 'Expected: ' + money(d.expected), 'Counted by the outgoing shift: ' + money(d.counted)); if (acc) L.push('Counted by the incoming shift: ' + money(d.receivedCash));
   L.push('', 'IN THE SHOP (outgoing → incoming)'); rows.filter(function (r) { return r.stock > 0 || r.rs > 0; }).forEach(function (r) { L.push(r.name + ': ' + r.stock + (acc && r.rs != null ? ' → ' + r.rs + (r.rs !== r.stock ? ' (' + (r.rs < r.stock ? '−' : '+') + Math.abs(r.rs - r.stock) + ')' : '') : '')); });
   var st = rows.filter(function (r) { return r.store && (r.cage > 0 || r.rg > 0); }); if (st.length) { L.push('', 'IN STORAGE (outgoing → incoming)'); st.forEach(function (r) { L.push(r.name + ' (' + (r.unit || 'case') + '): ' + r.cage + (acc && r.rg != null ? ' → ' + r.rg : '')); }); }
-  if (Array.isArray(d.openShort)) { L.push('', 'SHORTAGES NOT YET REPAID (every shift)'); d.openShort.forEach(function (x) { L.push(x.wk + ': ' + money(x.owed)); }); }
-  if (Array.isArray(d.owedBy)) { L.push('', 'WHO OWES ON CREDIT'); if (d.owedBy.length) d.owedBy.forEach(function (x) { L.push(x.label + ': ' + money(x.bal)); }); else L.push('Nobody owes anything.'); }
+  var asOf = ' (as of ' + new Date().toLocaleString() + ')';   /* the lists are today's figures, not the ones kept when the handover was sent */
+  L.push('', 'SHORTAGES NOT YET REPAID (every shift)' + asOf); shortAllList().forEach(function (x) { L.push(x.wk + ': ' + money(x.owed) + (x.short ? ' (short ' + money(x.short) + ', repaid ' + money(x.repaid) + ')' : '')); });
+  L.push('', 'WHO OWES ON CREDIT' + asOf); var ob = owingList(); if (ob.length) ob.forEach(function (x) { L.push(x.label + ': ' + money(x.bal)); }); else L.push('Nobody owes anything.');
   if (d.notes) L.push('', 'Remarks: ' + d.notes);
   return L.join('\n');
 }
