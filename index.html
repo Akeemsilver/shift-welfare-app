@@ -327,7 +327,7 @@ function writeBatch(db) {
   }
   var f = { set: function () { return f; }, update: function () { return f; }, delete: function () { return f; }, commit: function () { return Promise.reject(VIEWERR()); } }; return f;
 }
-var APP_VERSION = '4.22', RULES_VERSION = '2.43';   /* shown in Settings; the deploy zip and the rules file carry the same numbers */
+var APP_VERSION = '4.23', RULES_VERSION = '2.43';   /* shown in Settings; the deploy zip and the rules file carry the same numbers */
 /* ---------- the workplace settings (places/{pid}/config/main); until it is read, Couva's own values are used ---------- */
 var DEFAULT_CFG = {
   shifts: [{ name: 'Black', color: '#14181C' }, { name: 'White', color: '#FFFFFF' }, { name: 'Blue', color: '#1F6FA8' }, { name: 'Red', color: '#C7361F' }],
@@ -4287,7 +4287,7 @@ function recordText() {
   L.push('', 'IN THE SHOP (outgoing → incoming)'); rows.filter(function (r) { return r.stock > 0 || r.rs > 0; }).forEach(function (r) { L.push(r.name + ': ' + r.stock + (acc && r.rs != null ? ' → ' + r.rs + (r.rs !== r.stock ? ' (' + (r.rs < r.stock ? '−' : '+') + Math.abs(r.rs - r.stock) + ')' : '') : '')); });
   var st = rows.filter(function (r) { return r.store && (r.cage > 0 || r.rg > 0); }); if (st.length) { L.push('', 'IN STORAGE (outgoing → incoming)'); st.forEach(function (r) { L.push(r.name + ' (' + (r.unit || 'case') + '): ' + r.cage + (acc && r.rg != null ? ' → ' + r.rg : '')); }); }
   var asOf = ' (as of ' + new Date().toLocaleString() + ')';   /* the lists are today's figures, not the ones kept when the handover was sent */
-  L.push('', 'SHORTAGES NOT YET REPAID (every shift)' + asOf); shortAllList().forEach(function (x) { L.push(x.wk + ': ' + money(x.owed) + (x.short ? ' (short ' + money(x.short) + ', repaid ' + money(x.repaid) + ')' : '')); });
+  L.push('', 'SHORTAGES NOT YET REPAID (every shift)' + asOf); shortAllList().forEach(function (x) { L.push(x.wk + ': ' + money(x.owed)); });
   L.push('', 'WHO OWES ON CREDIT' + asOf); var ob = owingList(); if (ob.length) ob.forEach(function (x) { L.push(x.label + ': ' + money(x.bal)); }); else L.push('Nobody owes anything.');
   if (d.notes) L.push('', 'Remarks: ' + d.notes);
   return L.join('\n');
