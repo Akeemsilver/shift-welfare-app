@@ -327,7 +327,7 @@ function writeBatch(db) {
   }
   var f = { set: function () { return f; }, update: function () { return f; }, delete: function () { return f; }, commit: function () { return Promise.reject(VIEWERR()); } }; return f;
 }
-var APP_VERSION = '4.23', RULES_VERSION = '2.43';   /* shown in Settings; the deploy zip and the rules file carry the same numbers */
+var APP_VERSION = '4.24', RULES_VERSION = '2.44';   /* shown in Settings; the deploy zip and the rules file carry the same numbers */
 /* ---------- the workplace settings (places/{pid}/config/main); until it is read, Couva's own values are used ---------- */
 var DEFAULT_CFG = {
   shifts: [{ name: 'Black', color: '#14181C' }, { name: 'White', color: '#FFFFFF' }, { name: 'Blue', color: '#1F6FA8' }, { name: 'Red', color: '#C7361F' }],
@@ -3401,7 +3401,7 @@ function banner() {
   var st = S.state; if (!st || inControl() || OWNERVIEW) return '';
   var h = S.hand, box = function (title, body, btns) { return '<div class="card" style="background:var(--soon-bg)"><b>' + title + '</b><div class="muted" style="margin:4px 0 ' + (btns ? '10' : '0') + 'px">' + body + '</div>' + (btns || '') + '</div>'; };
   var tc = (isPres() || (canAdmin() && st.controlEmail)) ? '<button class="btn red sm" data-act="tcask">🛡 Take control</button>' : '';
-  if (st.controlEmail) return hoResult() + '<div class="card vothin"><span class="grow">🔒 <b>View only</b> · ' + esc(st.controlName || st.controlEmail) + ' is in control</span>' + tc + '</div>';
+  if (st.controlEmail) return sysBox() + hoResult() + '<div class="card vothin"><span class="grow">🔒 <b>View only</b> · ' + esc(st.controlName || st.controlEmail) + ' is in control</span>' + tc + '</div>';
   if (h && h.status === 'open') {
     var wt = hoWait(h.at), who = esc(hnl(h.fromName, h.fromEmail)), tos = esc((h.toLabels || []).join(', ')), at = hhmm(h.at), late = Date.now() - h.at > 36e5;
     var steps = '<div class="hosteps"><div class="d"><i>✓</i>Handed over<br>' + at + '</div><div class="n"><i>2</i>Waiting<br>to be taken</div><div><i>3</i>Counted</div></div>';
@@ -4186,7 +4186,7 @@ function recordHtml(d, evs, h) {
   var result = acc && gp ? '<div class="card sum"><h2>Result</h2>' + line(esc(wk) + ' shift: everything matched', '$0', 'var(--ok)') + line('Items sold in the gap (' + esc(gp.wk) + ')', money(gp.gapSales || 0)) + line('Cash short against ' + esc(gp.wk), money(gp.cashShort || 0), gp.cashShort > 0 ? 'var(--exp)' : 'var(--ok)') + '</div>' : acc ? '<div class="card sum"><h2>Result</h2>' + line('Shortage from this handover', money(d.short || 0), d.short > 0 ? 'var(--exp)' : 'var(--ok)') + line('Repaid so far (all shortages)', money(so.repaid), 'var(--ok)') + '<div><span>' + wsw(wk) + ' still owes (all shortages)</span><b style="color:' + (so.owed > 0 ? 'var(--exp)' : 'var(--ok)') + '">' + money(so.owed) + '</b></div></div>' : '';
   HREC = { d: d, h: h, rows: rows };
   setTimeout(function () { spentLoad(d); }, 400);
-  return '<h2>Handover record</h2>' + head + '' + (gp ? gapBanner(gp, d.wk) : gapMoveCard(d)) + corrNote(d) + corrBanner(d) + (fixOpts(d, h).length ? '<div class="noprint" style="margin:-4px 0 10px;text-align:right"><button class="btn sec sm" data-act="fixmenu" data-id="' + esc(d.id || '') + '">✎ Fix a mistake</button></div>' : '') + sumCard + cash + shopC + storC + notesCardsHtml(evs, rows) + soldF + sum + (h && h.stored && h.stored.length ? storedBreakHtml(h.stored, h.storedTotal, 'rec') : '') + sealRecordHtml(h) + handoverLists(owingList(), shortAllList(), true) + tr + edC + (d.notes ? '<div class="card"><label>Remarks</label>' + esc(d.notes) + '</div>' : '') + entF + sigs + result + '<div class="row noprint" style="gap:8px"><button class="btn grow" data-act="rccopy">Copy</button><button class="btn grow" data-act="rcshare">Share</button><button class="btn grow" data-act="rcprint">Print</button></div>';
+  return '<h2>Handover record</h2>' + head + sysTag(d, h) + (gp ? gapBanner(gp, d.wk) : gapMoveCard(d)) + corrNote(d) + corrBanner(d) + (fixOpts(d, h).length ? '<div class="noprint" style="margin:-4px 0 10px;text-align:right"><button class="btn sec sm" data-act="fixmenu" data-id="' + esc(d.id || '') + '">✎ Fix a mistake</button></div>' : '') + sumCard + cash + shopC + storC + notesCardsHtml(evs, rows) + soldF + sum + (h && h.stored && h.stored.length ? storedBreakHtml(h.stored, h.storedTotal, 'rec') : '') + sealRecordHtml(h) + handoverLists(owingList(), shortAllList(), true) + tr + edC + (d.notes ? '<div class="card"><label>Remarks</label>' + esc(d.notes) + '</div>' : '') + entF + sigs + result + '<div class="row noprint" style="gap:8px"><button class="btn grow" data-act="rccopy">Copy</button><button class="btn grow" data-act="rcshare">Share</button><button class="btn grow" data-act="rcprint">Print</button></div>';
 }
 
 /* ---------- the president moves a shortage to the shift that skipped the handover (when it was recorded against the shift that handed over) ---------- */
@@ -4282,6 +4282,7 @@ function gapListPage() {   /* the owner's list: every handover that looks like i
 function recordText() {
   if (!HREC) return ''; var d = HREC.d, h = HREC.h, rows = HREC.rows, acc = d.status === 'accepted', L = [];
   L.push('HANDOVER RECORD', d.wk + ' shift · ' + d.date + ' ' + HL(d.half), 'From: ' + (d.fromName || '') + ' → ' + (d.receivedByName || (d.toLabels || []).join(', ') || 'the next shift'), 'Handed over: ' + (d.at ? new Date(d.at).toLocaleString() : '') + (acc ? ' · Accepted: ' + (d.receivedAt || (h && h.acceptedAt) ? new Date(d.receivedAt || h.acceptedAt).toLocaleString() : '') : ' · Waiting to be taken'));
+  if ((d && d.system) || (h && h.system)) L.push('System handover: nobody handed over' + ((d.closedByName || (h && h.closedByName)) ? '. Closed by ' + (d.closedByName || h.closedByName) : '') + '. The outgoing cash and stock are the app\'s figures, not a count.');
   if (acc) L.push('Result: ' + (d.short > 0 ? 'SHORT ' + money(d.short) : d.over > 0 ? 'over ' + money(d.over) : 'matched'));
   L.push('', 'CASH', 'Expected: ' + money(d.expected), 'Counted by the outgoing shift: ' + money(d.counted)); if (acc) L.push('Counted by the incoming shift: ' + money(d.receivedCash));
   L.push('', 'IN THE SHOP (outgoing → incoming)'); rows.filter(function (r) { return r.stock > 0 || r.rs > 0; }).forEach(function (r) { L.push(r.name + ': ' + r.stock + (acc && r.rs != null ? ' → ' + r.rs + (r.rs !== r.stock ? ' (' + (r.rs < r.stock ? '−' : '+') + Math.abs(r.rs - r.stock) + ')' : '') : '')); });
@@ -4710,23 +4711,50 @@ function prepareShow() {
     '<div class="noprint"><button class="btn green block" data-act="hoask">Hand over now</button>' +
     '<div class="row" style="margin:10px 0"><button class="btn sec grow" data-act="copy">Copy text</button><button class="btn sec grow" data-act="print">Print</button></div><button class="btn sec block" data-act="close">Close</button></div>');
 }
+/* ---------- system handover (4.24): a shift's time ended over an hour ago and nobody handed over ---------- */
+var SYS = { word: '' };
+function shEnd(sh) { var H = slotOfShift(sh); if (!H) return 0; var e = slotNext(H.day, H.i); return new Date(e.day.getFullYear(), e.day.getMonth(), e.day.getDate(), CFG.periods[e.i].start).getTime(); }   /* when the shift's own time ended: the start of the next one */
+function sysOk() {   /* who may close a shift that never handed over: someone on the next shift, an admin or the president, an hour after it ended */
+  var st = S.state; if (!st || !st.controlEmail || st.pending || inControl() || OWNERVIEW) return null;
+  var sh = SH(), end = shEnd(sh); if (!end || Date.now() < end + 36e5) return null;
+  var gn = hoNextShift(sh); if (!gn) return null;
+  if (!(canApprove() || whoOf(EMAIL).wk === gn.name)) return null;
+  return { sh: sh, end: end, gn: gn, from: st.controlName || st.controlEmail };
+}
+function sysBox() {
+  var o = sysOk(); if (!o || (tab !== 'sell' && tab !== 'handover')) return '';
+  return '<div class="card" style="background:var(--soon-bg);border-left:4px solid var(--soon)"><b>' + esc(o.sh.name) + '\'s time ended ' + hfmt(o.end) + ' and nobody handed over</b><div class="muted" style="margin:4px 0 10px">' + esc(o.from) + ' is still in control. It has been over an hour, so you can close ' + esc(o.sh.name) + '\'s shift.</div><button class="btn red block" data-act="sysask">' + esc(o.from) + ' never handed over: close ' + esc(o.sh.name) + '\'s shift</button></div>';
+}
+function sysAsk() {
+  var o = sysOk(); if (!o) return toast('This is not available now'); SYS.word = ''; var t = totals();
+  modal('<h2>Close ' + esc(o.sh.name) + '\'s shift?</h2><div class="card" style="background:var(--soon-bg);border-left:3px solid var(--soon);box-shadow:none"><b>' + esc(o.from) + ' did not hand over.</b> The app will close ' + esc(o.sh.name) + '\'s shift using the figures it holds now:</div><div class="card sum"><div><span>Cash expected</span><b>' + money(t.cash) + '</b></div><div><span>Stock and storage</span><b>as in the app</b></div><div><span>Credit and shortages</span><b>as in the app</b></div></div><p class="muted">You will then count the real cash and stock. Any difference is charged to <b>' + esc(o.sh.name) + '</b>. This cannot be undone here.</p><div class="f"><label>Type <b>HANDOVER</b> to continue</label><input data-sys="word" autocomplete="off" autocapitalize="characters" placeholder="HANDOVER"></div><button class="btn red block" id="sys-go" data-act="sysgo" disabled>Close ' + esc(o.sh.name) + '\'s shift</button><button class="btn sec block" data-act="close" style="margin-top:8px">Go back</button>');
+}
+function sysGo() {
+  if (String(SYS.word || '').trim().toUpperCase() !== 'HANDOVER') return toast('Type HANDOVER first');
+  var o = sysOk(); if (!o) return toast('This is not available now'); try { doHandover2(o); } catch (e) { console.error(e); toast('Could not close the shift: ' + (e && e.message ? e.message : e)); }
+}
+function sysTag(d, h) {   /* the handover record: it was closed by the app, not handed over */
+  if (!(d && d.system) && !(h && h.system)) return '';
+  var by = (d && d.closedByName) || (h && h.closedByName) || '';
+  return '<div class="card" style="background:var(--soon-bg);border-left:4px solid var(--soon)"><b>⚙ System handover · nobody handed over</b><div class="muted" style="margin-top:4px">' + esc((d && d.fromName) || (h && h.fromName) || '') + ' did not hand over. ' + (by ? 'Closed by ' + esc(by) + ' with the app\'s own figures. ' : '') + 'The outgoing cash and stock below are the app\'s figures, not a count.</div></div>';
+}
 function doHandover() { try { doHandover2(); } catch (e) { console.error(e); toast('Could not hand over: ' + (e && e.message ? e.message : e)); } }
-function doHandover2() {
+function doHandover2(sys) {   /* sys: a system handover, sent by someone else for the person in control (4.24) */
   SELF = Date.now();
-  var t = totals(), sh = SH(), locked = sh.mode === 'locked', id = newId('handovers'), rows = hoRows();
-  var toEmails = locked ? [] : (sh.tos || []).map(function (pid) { return S.members.filter(function (m) { return m.personId === pid; })[0]; }).filter(Boolean).map(function (m) { return m.email; });
-  var trl = ctlTrail(), ctl = [EMAIL]; trl.forEach(function (x) { [x.fe, x.te].forEach(function (em) { if (em && ctl.indexOf(em) < 0) ctl.push(em); }); });
-  var same = sameShiftHo(sh), gn = hoNextShift(sh), h = { status: 'open', same: same, at: Date.now(), fromEmail: EMAIL, fromName: myName(), fromWatch: whoOf(EMAIL).wk, trail: trl, ctl: ctl, locked: locked, tos: locked ? [] : (sh.tos || []).slice(), toLabels: locked ? [] : tosList().map(plabelNo), toEmails: toEmails, nw: gn ? gn.name : nextWatch(), unlockAt: gn ? gn.end : 0,
-    shift: { name: sh.name, half: sh.half, date: sh.date, sid: sh.sid }, cash: sh.counted === '' ? t.cash : num(sh.counted), computed: t.cash, sales: t.sales, sold: t.sold, cr: t.crN, loans: t.loans, used: t.used, paid: t.paidN, purch: t.purch, received: sh.received, notes: sh.notes, sig: M.signature, expireAt: EXP(),
+  var t = totals(), sh = SH(), locked = !sys && sh.mode === 'locked', id = newId('handovers'), rows = hoRows(), gEmail = sys ? S.state.controlEmail : EMAIL, gName = sys ? (S.state.controlName || gEmail) : myName();
+  var toEmails = locked || sys ? [] : (sh.tos || []).map(function (pid) { return S.members.filter(function (m) { return m.personId === pid; })[0]; }).filter(Boolean).map(function (m) { return m.email; });
+  var trl = ctlTrail(), ctl = [gEmail]; trl.forEach(function (x) { [x.fe, x.te].forEach(function (em) { if (em && ctl.indexOf(em) < 0) ctl.push(em); }); });
+  var same = !sys && sameShiftHo(sh), gn = hoNextShift(sh), h = { status: 'open', same: same, at: Date.now(), fromEmail: gEmail, fromName: gName, fromWatch: sys ? sh.name : whoOf(EMAIL).wk, trail: trl, ctl: ctl, locked: locked, tos: locked || sys ? [] : (sh.tos || []).slice(), toLabels: locked || sys ? [] : tosList().map(plabelNo), toEmails: toEmails, nw: gn ? gn.name : nextWatch(), unlockAt: gn ? gn.end : 0,
+    shift: { name: sh.name, half: sh.half, date: sh.date, sid: sh.sid }, cash: sh.counted === '' ? t.cash : num(sh.counted), computed: t.cash, sales: t.sales, sold: t.sold, cr: t.crN, loans: t.loans, used: t.used, paid: t.paidN, purch: t.purch, received: sh.received, notes: sh.notes, sig: sys ? '' : M.signature, expireAt: EXP(),
     items: rows.map(function (r) { return { id: r.id, shelf: r.shelf, store: r.store, unit: r.unit, name: r.name, price: r.price, per: r.per, open: r.open, stock: r.stock, sold: r.sold, credit: r.crQ, spoiled: r.spQ, goodwill: r.gwQ || 0, gwAmt: r.gwAmt || 0, cageOpen: r.cageOpen, cage: r.cage, gone: r.gone, moved: r.moved, movedCases: r.movedCases || 0, bought: r.bought, ub: r.ub || 0, edit: r.edit, cedit: r.cedit, adj: r.adj, cadj: r.cadj, spoil: r.spoil, soldAmt: r.soldAmt, crAmt: r.crAmt, spAmt: r.spAmt }; }),
     edits: S.log.filter(function (e) { return e.type === 'stockedit'; }).map(editInfo),
     crShift: t.crN, owedTotal: owing().reduce(function (a, x) { return a + x.bal; }, 0), owedBy: owingList(), openShort: shortAllList(), stored: fundSnap(), storedTotal: storedTotal(), sealed: sealSnap(), sealGiver: Object.keys(HOSEAL).filter(function (k) { return HOSEAL[k]; }) };
   var hd = String(sh.date || '').split('/'), cashRows = soldRows(rows).map(function (x) { return { n: x.r.name, o: x.r.open, a: x.plus, s: x.r.sold, c: x.cash, w: x.r.stock, cr: x.r.crQ, sp: x.r.spQ }; });
-  h.sum = !same;
+  h.sum = !same; if (sys) { h.system = true; h.closedBy = EMAIL; h.closedByName = myName(); h.shiftEnd = sys.end; }
   var b = writeBatch(DB); b.set(ref('handovers/' + id), h);
-  if (!same && gn && gn.end - Date.now() < 2 * 36e5) { newEv(); mkEvent(b, 'shiftrec', null, 0, 0, { note: myName() + ' recorded until ' + hhmm(Date.now()) + ', covering the ' + gn.name + ' shift\'s time.', dly: 0 }); }   /* v3.92: the safety net: that shift is not charged */
-  if (!same) b.set(ref('shifts/' + sh.sid), { expireAt: EXPY(), sid: sh.sid, wk: sh.name, date: sh.date, half: sh.half, day: hd.length === 3 ? hd[2] + '-' + hd[1] + '-' + hd[0] : '', status: 'open', handoverId: id, fromEmail: EMAIL, fromName: myName(), fromWatch: whoOf(EMAIL).wk, trail: ctlTrail(), toLabels: h.toLabels, locked: locked, received: sh.received, sales: t.sales, cr: t.crN, paid: t.paidN, loans: t.loans, purch: t.purch, used: t.used, adv: t.adv || 0, chg: t.chg || 0, don: t.don || 0, sav: t.sav || 0, stp: t.put, sin: sh.storedIn || 0, stu: t.usedStored || 0, sto: storedTotal(), expected: t.cash, counted: h.cash, sold: t.sold, rows: cashRows, owedBy: h.owedBy, openShort: h.openShort, its: packItems(h.items), edits: h.edits, notes: sh.notes || '', at: Date.now() }); b.update(ref('shop/state'), { controlEmail: '', controlName: '', pending: id });
-  HOSEAL = {}; var hoDone = commit(b); sel = null; qty = 1; tab = 'sell'; closeModal(); if (!$('#spage').hidden) spClose(); toast('Handed over. You are now view only.');
+  if (!sys && !same && gn && gn.end - Date.now() < 2 * 36e5) { newEv(); mkEvent(b, 'shiftrec', null, 0, 0, { note: myName() + ' recorded until ' + hhmm(Date.now()) + ', covering the ' + gn.name + ' shift\'s time.', dly: 0 }); }   /* v3.92: the safety net: that shift is not charged */
+  if (!same) b.set(ref('shifts/' + sh.sid), { expireAt: EXPY(), sid: sh.sid, wk: sh.name, date: sh.date, half: sh.half, day: hd.length === 3 ? hd[2] + '-' + hd[1] + '-' + hd[0] : '', status: 'open', handoverId: id, fromEmail: gEmail, fromName: gName, fromWatch: h.fromWatch, system: !!sys, closedByName: sys ? myName() : '', trail: ctlTrail(), toLabels: h.toLabels, locked: locked, received: sh.received, sales: t.sales, cr: t.crN, paid: t.paidN, loans: t.loans, purch: t.purch, used: t.used, adv: t.adv || 0, chg: t.chg || 0, don: t.don || 0, sav: t.sav || 0, stp: t.put, sin: sh.storedIn || 0, stu: t.usedStored || 0, sto: storedTotal(), expected: t.cash, counted: h.cash, sold: t.sold, rows: cashRows, owedBy: h.owedBy, openShort: h.openShort, its: packItems(h.items), edits: h.edits, notes: sh.notes || '', at: Date.now() }); b.update(ref('shop/state'), { controlEmail: '', controlName: '', pending: id });
+  HOSEAL = {}; var hoDone = commit(b); sel = null; qty = 1; tab = 'sell'; closeModal(); if (!$('#spage').hidden) spClose(); toast(sys ? sh.name + '\'s shift is closed. The handover is waiting to be taken and counted.' : 'Handed over. You are now view only.');
   if (hoDone && hoDone.then) hoDone.then(function () { pushNotify('handover', id); }, function () {});
 }
 function cancelHandover() {
@@ -7212,6 +7240,8 @@ document.addEventListener('click', function (e) {
   else if (a === 'sign') doSign();
   else if (a === 'signtype') doSignType();
   else if (a === 'prepare') prepare();
+  else if (a === 'sysask') sysAsk();
+  else if (a === 'sysgo') sysGo();
   else if (a === 'hoask') askConfirm('Hand over now?', sameShiftHo(SH()) ? 'This is a hand over inside the same shift. The shift keeps going and the next person counts what is here and carries on. You become view only.' : 'You give up control. You can still look at everything, but only the next person can sell or change anything.', 'Yes, hand over', doHandover);
   else if (a === 'cancelho') cancelHandover();
   else if (a === 'shareapp') shareApp();
@@ -7524,6 +7554,7 @@ document.addEventListener('input', function (e) {
   else if (t.dataset.step === 'bs' || t.dataset.step === 'bh') { var tl = BUY.lines[+t.dataset.k], tp = lineParts(tl), tn = Math.max(0, Math.floor(num(t.value)) || 0); tl.sto = Math.max(0, Math.min(tp.n, t.dataset.step === 'bs' ? tn : tp.n - tn)); buyLive(); var dd = $('#bw' + t.dataset.k), oth = dd && dd.querySelector('[data-step=' + (t.dataset.step === 'bs' ? 'bh' : 'bs') + ']'); if (oth) oth.value = t.dataset.step === 'bs' ? tp.n - tl.sto : tl.sto; }
   else if (t.dataset.rp) { RP[t.dataset.rp] = t.value; if (t.dataset.rp === 'amount') rpLeft(); }
   else if (t.dataset.of && OFF) OFF[t.dataset.of] = t.value;
+  else if (t.dataset.sys) { SYS.word = t.value; var sgb = $('#sys-go'); if (sgb) sgb.disabled = String(t.value).trim().toUpperCase() !== 'HANDOVER'; }
   else if (t.dataset.es) ES[t.dataset.es] = t.value;
   else if (t.dataset.uc) { UC[t.dataset.uc] = t.value; if (t.dataset.uc === 'amount') ucLive(); }
   else if (t.dataset.ucf) { UC.found = UC.found || {}; UC.found[t.dataset.ucf] = t.value; ucLive(); }
