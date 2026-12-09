@@ -159,6 +159,7 @@ nav button.on{color:var(--link);background:var(--soft)}
 .chips button{flex:none;border:2px solid var(--secb);border-radius:18px;height:34px;padding:0 12px;background:var(--field);color:var(--ink);font:inherit;font-size:12px;font-weight:600}
 .chips button.on{border-color:var(--brand);background:var(--soft)}
 .ros{display:grid;grid-template-columns:auto 1fr 1fr;gap:4px 10px;font-size:13px;align-items:center}
+.away{display:inline-block;font-size:12.5px;font-weight:700;color:#1b5fa8;border:1.5px solid #1b5fa8;border-radius:999px;padding:3px 11px;cursor:pointer;white-space:nowrap}
 .isw{display:inline-block;position:relative;width:46px;height:26px;border-radius:13px;background:#b9c3cb;flex:none;cursor:pointer;transition:background .15s}.isw i{position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0004;transition:left .15s}.isw.on{background:var(--ok,#1f7a45)}.isw.on i{left:23px}
 .sw{display:inline-block;padding:1px 9px;border-radius:8px;color:#fff;font-size:11px;font-weight:700}
 .sw.None{background:var(--line);color:var(--ink)}
@@ -328,7 +329,7 @@ function writeBatch(db) {
   }
   var f = { set: function () { return f; }, update: function () { return f; }, delete: function () { return f; }, commit: function () { return Promise.reject(VIEWERR()); } }; return f;
 }
-var APP_VERSION = '4.30', RULES_VERSION = '2.46';   /* shown in Settings; the deploy zip and the rules file carry the same numbers */
+var APP_VERSION = '4.33', RULES_VERSION = '2.46';   /* shown in Settings; the deploy zip and the rules file carry the same numbers */
 /* ---------- the workplace settings (places/{pid}/config/main); until it is read, Couva's own values are used ---------- */
 var DEFAULT_CFG = {
   shifts: [{ name: 'Black', color: '#14181C' }, { name: 'White', color: '#FFFFFF' }, { name: 'Blue', color: '#1F6FA8' }, { name: 'Red', color: '#C7361F' }],
@@ -1240,7 +1241,7 @@ function fundPage(id, raw) {
   wpPage(fundPage, [id, raw], h, true);
 }
 /* ---------- Internet collection (4.27): who paid each month, who owes, the president's settings ---------- */
-var INETUI = { tab: 'paid', mk: '', wk: '', cx: false }, INTID = 'internet-payment', MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+var INETUI = { tab: 'paid', mk: '', wk: '', cx: false, ed: '' }, INTID = 'internet-payment', MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 function inetCfg() { var c = S.inet || {}; return { amount: r2(num(c.amount) || 0), track: c.track !== false, owe: c.owe !== false, remind: c.remind !== false, from: c.from || '', mode: c.mode === 'pot' ? 'pot' : 'even', fixes: Array.isArray(c.fixes) ? c.fixes : [] }; }
 function inetOn() { var c = inetCfg(); return c.amount > 0 && c.track; }
 function inetPot() { return inetCfg().mode === 'pot'; }
@@ -1268,9 +1269,10 @@ function inetPaidMap() {   /* who paid for which month: from the collections in 
   return m;
 }
 function inetStart(p) { var c = inetCfg(), pm = p && p.at > 1e11 ? mkOf(p.at) : ''; return c.from > pm ? c.from : pm || c.from; }
-function inetSt(p, mk, paid) {
+function inetSt(p, mk, paid) {   /* paid ✓; away N/A; a month that has passed unpaid ✗; this month ✗ only from the 5th; otherwise empty */
   if (((paid[p.id] || {})[mk] || 0) > 0.004) return 'paid'; if (inetIsNA(p.id, mk)) return 'na';
-  if (mk >= mkOf(Date.now()) || !inetCfg().from || mk < inetStart(p)) return 'empty'; return 'miss';
+  if (!inetCfg().from || mk < inetStart(p)) return 'empty'; var cur = mkOf(Date.now());
+  if (mk > cur) return 'empty'; if (mk === cur) return new Date().getDate() >= 5 ? 'miss' : 'empty'; return 'miss';
 }
 function inetPeople(wk) { return (S.people || []).filter(function (p) { return p.watch === wk; }).sort(function (a, b) { return String(a.name).toLowerCase() < String(b.name).toLowerCase() ? -1 : 1; }); }
 function inetOwed(upTo) {   /* every person with unpaid months up to (and including) a month that has passed */
@@ -1294,9 +1296,11 @@ function inetSlider() {
 function inetPaidHtml(mk) {
   var paid = inetPaidMap(), c = inetCfg(), h = '';
   WATCHES.forEach(function (w) { if (INETUI.wk && w !== INETUI.wk) return; var ps = inetPeople(w); if (!ps.length) return; var n = 0, tot = 0, due = 0;
-    var rows = ps.map(function (p) { var st = inetSt(p, mk, paid); if (st !== 'na') due++; if (st === 'paid') { n++; tot = r2(tot + paid[p.id][mk]); } return '<div class="row" style="padding:6px 0"><span class="grow">' + esc(plabel(p)) + '</span>' + (st === 'paid' ? '<span class="muted">' + money(paid[p.id][mk]) + '</span> ' : '') + '<span style="min-width:30px;text-align:right">' + (inetMark(st) || '<span class="muted">–</span>') + '</span></div>'; }).join('');
-    h += '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center">' + shPill(w) + '<span class="muted">' + n + ' of ' + due + ' paid · ' + money(tot) + '</span></div>' + rows + '</div>'; });
-  return (h || '<div class="card empty">No people on the shifts yet.</div>') + '<div class="card"><h2>Year at a glance · ' + mk.slice(0, 4) + '</h2>' + inetGridHtml(mk.slice(0, 4)) + '<div class="muted" style="margin-top:8px"><b style="color:var(--ok)">✓</b> paid · <b style="color:#c62828">✗</b> not paid, month passed · <b style="color:#1b5fa8">N/A</b> away · empty: this month or later</div></div>';
+    var ed = INETUI.ed === w, rows = ps.map(function (p) { var st = inetSt(p, mk, paid); if (st !== 'na') due++; if (st === 'paid') { n++; tot = r2(tot + paid[p.id][mk]); }
+      var right = ed ? (st === 'paid' ? '<span class="t" style="color:var(--ok);font-weight:800">✓ paid</span>' : st === 'na' ? '<span class="away" data-act="inetnaset" data-id="' + esc(p.id) + '" data-v="0">Bring back</span>' : '<span class="away" data-act="inetname" data-id="' + esc(p.id) + '">Away?</span>') : '<span style="min-width:30px;text-align:right">' + (inetMark(st) || '<span class="muted">–</span>') + '</span>';
+      return '<div class="row" style="padding:' + (ed ? 9 : 6) + 'px 0;border-top:1px solid var(--line)"><span class="grow">' + (ed && st === 'na' ? '<span class="nab" style="display:inline-block;background:#e1ecfb;color:#1b5fa8;font-weight:800;font-size:10px;border-radius:5px;padding:1px 5px;margin-right:6px">N/A</span>' : '') + esc(plabel(p)) + '</span>' + (!ed && st === 'paid' ? '<span class="muted">' + money(paid[p.id][mk]) + '</span> ' : '') + right + '</div>'; }).join('');
+    h += '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px">' + shPill(w) + '<span class="muted grow" style="text-align:center">' + n + ' of ' + due + ' paid · ' + money(tot) + '</span><span class="away" data-act="inetedit" data-v="' + (ed ? '' : esc(w)) + '" style="' + (ed ? 'background:#1b5fa8;color:#fff' : '') + '">' + (ed ? 'Done' : '✎ Edit') + '</span></div>' + (ed ? '<div class="muted" style="margin:6px 0 2px">Tap <b>Away?</b> for someone not paying this month. They show N/A and the ✗ goes.</div>' : '') + rows + '</div>'; });
+  return (h || '<div class="card empty">No people on the shifts yet.</div>') + '<div class="card"><h2>Year at a glance · ' + mk.slice(0, 4) + '</h2>' + inetGridHtml(mk.slice(0, 4)) + '<div class="muted" style="margin-top:8px"><b style="color:var(--ok)">✓</b> paid · <b style="color:#c62828">✗</b> not paid (this month from the 5th) · <b style="color:#1b5fa8">N/A</b> away · empty: nothing marked yet</div></div>';
 }
 function inetOwesHtml(mk) {
   var c = inetCfg(); if (!c.owe) return '<div class="card"><b>Owing is switched off.</b><div class="muted">The president can switch it on in Settings › Internet collection. Until then a missed month only shows as a red ✗.</div></div>';
@@ -1343,6 +1347,10 @@ function inetPickMonth() {
   var yr = INETUI.py || +inetMk().slice(0, 4), cur = mkOf(Date.now());
   modal('<h2>Pick a month</h2><div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px"><button class="btn sec sm" data-act="inetpickyr" data-v="-1">‹</button><b style="font-size:17px">' + yr + '</b><button class="btn sec sm" data-act="inetpickyr" data-v="1">›</button></div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">' + MONTHS.map(function (m, i) { var mk = yr + '-' + ('0' + (i + 1)).slice(-2), t = inetMonthBy(mk).tot, fut = mk > cur, on = mk === inetMk(); return '<div ' + (fut ? '' : 'data-act="inetpickm" data-v="' + mk + '"') + ' style="border-radius:12px;padding:9px 0;text-align:center;font-weight:600;cursor:' + (fut ? 'default' : 'pointer') + ';' + (on ? 'background:var(--brand);color:#fff' : 'background:var(--soft)') + (fut ? ';opacity:.4' : '') + '">' + m.slice(0, 3) + '<span style="display:block;font-weight:400;font-size:11px;opacity:.8">' + (fut ? '–' : money(t)) + '</span></div>'; }).join('') + '</div><div class="muted" style="margin-top:8px">Under each month: what was collected in it.</div><button class="btn sec block" data-act="close" style="margin-top:10px">Close</button>');
 }
+function inetSetupNote() {   /* the internet list by person needs the amount and the record switched on, per workplace */
+  if (!AC || AC.kind !== 'internet' || inetOn()) return ''; var c = inetCfg();
+  return '<div class="card" style="background:#e8f1fb;border-left:2px solid #1b5fa8;box-shadow:none;margin:0 0 8px"><b>Collecting by person is not switched on here</b><div class="muted" style="font-size:13px;margin:3px 0 6px">' + (c.amount > 0 ? 'The record of who pays is switched off in this workplace.' : 'No monthly amount is set in this workplace yet.') + ' Once it is on, you tick each person who paid, pick the month, and see who owes.</div>' + (canAdmin() && !OWNERVIEW ? '<button class="btn sm block" data-act="inetsetup" style="margin:0">Set it up ›</button>' : '<div class="muted" style="font-size:13px">Ask the president to set it up in Settings › Internet collection.</div>') + '</div>';
+}
 function inetCollectAsk(pid) {
   var o = inetOwed('9999-12').filter(function (x) { return x.p.id === pid; })[0]; if (!o) return toast('Nothing is owed');
   if (!inControl()) return toast('You must be in control to collect');
@@ -1360,11 +1368,11 @@ function acInetForm() {
   var shifts = '<div class="chips" style="margin:6px 0">' + WATCHES.map(function (w) { return '<button data-act="inetwk" data-v="' + esc(w) + '" class="' + (wk === w ? 'on' : '') + '">' + esc(w) + '</button>'; }).join('') + '</div>';
   var rows = ps.map(function (p) { var st = inetSt(p, mk, paid), on = AC.ticks[p.id] && st !== 'na' && st !== 'paid';
     var box = st === 'na' ? '<span class="na" style="width:24px;height:24px;border-radius:6px;background:#e1ecfb;color:#1b5fa8;font-size:9.5px;font-weight:800;line-height:24px;text-align:center;flex:none">N/A</span>' : st === 'paid' ? '<span class="fbox on" style="background:var(--muted);border-color:var(--muted)">✓</span>' : '<span class="fbox' + (on ? ' on' : '') + '" data-act="inettick" data-id="' + esc(p.id) + '">' + (on ? '✓' : '') + '</span>';
-    return '<div class="frow" style="padding:8px 0;border-top:1px solid var(--line);' + (st === 'na' ? 'opacity:.75' : '') + '">' + box + '<span class="grow" data-act="inetname" data-id="' + esc(p.id) + '" style="cursor:pointer;padding:4px 0">' + esc(plabel(p)) + '</span><span class="muted">' + (st === 'na' ? '' : st === 'paid' ? 'paid' : money(c.amount)) + '</span></div>'; }).join('');
+    return '<div class="frow" style="padding:8px 0;border-top:1px solid var(--line);' + (st === 'na' ? 'opacity:.75' : '') + '">' + box + '<span class="grow" data-act="inetname" data-id="' + esc(p.id) + '" style="cursor:pointer;padding:4px 0">' + esc(plabel(p)) + '</span><span class="muted">' + (st === 'na' ? '' : st === 'paid' ? 'paid' : money(c.amount)) + '</span>' + (st === 'na' ? '<span class="away" data-act="inetnaset" data-id="' + esc(p.id) + '" data-v="0">Bring back</span>' : st === 'paid' ? '' : '<span class="away" data-act="inetname" data-id="' + esc(p.id) + '">Away?</span>') + '</div>'; }).join('');
   modal('<h2>➕ Add cash</h2><p class="muted" style="margin:0 0 8px">Internet money put in the cash box. It is kept stored until the bill is paid.</p><div class="card"><label>What is it for? <b style="color:var(--exp)">*</b></label>' + chips +
     '<label>For which shift? <b style="color:var(--exp)">*</b></label>' + shifts +
     '<div style="display:flex;align-items:center;justify-content:space-between;margin:8px 0"><label style="margin:0">For the month of</label><span><button class="btn sec sm" data-act="acmo" data-v="-1">‹</button> <b>' + mkLab(mk) + '</b> <button class="btn sec sm" data-act="acmo" data-v="1">›</button></span></div>' +
-    (wk ? '<div class="muted">Tick the people who gave you money · ' + money(c.amount) + ' each</div>' + (rows || '<div class="muted" style="padding:8px 0">Nobody is on this shift yet.</div>') + '<div style="margin:8px 0"><a data-act="inetfind" style="color:var(--link);font-weight:700;cursor:pointer">I don\'t see my shift member\'s name ›</a></div>' + '<div class="card" style="background:#e8f1fb;border-left:1.5px solid #1b5fa8;box-shadow:none;font-size:12.5px;padding:7px 10px"><b>Someone away?</b> Tap their name to mark them N/A. Tap an N/A name to bring them back. Tap the box only when they pay.</div>' : '<div class="muted" style="padding:6px 0">Choose the shift first.</div>') +
+    (wk ? '<div class="muted">Tick the people who gave you money · ' + money(c.amount) + ' each</div>' + '<button class="btn sec block" data-act="inetfind" style="margin:10px 0">I don\'t see my shift member\'s name ›</button>' + (rows || '<div class="muted" style="padding:8px 0">Nobody is on this shift yet.</div>') + '' + '<div class="card" style="background:#e8f1fb;border-left:1.5px solid #1b5fa8;box-shadow:none;font-size:12.5px;padding:7px 10px"><b>Someone away?</b> Tap <b>Away?</b> next to their name. Tap the box only when they pay.</div>' : '<div class="muted" style="padding:6px 0">Choose the shift first.</div>') +
     '<label style="margin-top:8px">How did it come? <b style="color:var(--exp)">*</b></label><div class="frow" data-act="achow" data-v="sealed" style="border-left:2px solid var(--ok);padding-left:8px"><div class="fbox' + (AC.how === 'sealed' ? ' on' : '') + '">' + (AC.how === 'sealed' ? '✓' : '') + '</div><span class="grow"><b>Sealed</b>, the amount is written on it<br><span class="muted" style="font-size:12.5px">It stays in the cash box, outside the count, until someone opens it.</span></span></div><div class="frow" data-act="achow" data-v="open"><div class="fbox' + (AC.how === 'open' ? ' on' : '') + '">' + (AC.how === 'open' ? '✓' : '') + '</div><span class="grow"><b>Open</b>, I counted it<br><span class="muted" style="font-size:12.5px">It goes into the cash on hand and the cash count now.</span></span></div>' +
     '<div class="card" style="background:var(--soon-bg);box-shadow:none;margin-top:8px">' + n + (n === 1 ? ' person' : ' people') + ' ticked × ' + money(c.amount) + ' = <b>' + money(r2(n * c.amount)) + '</b></div></div>' +
     '<button class="btn green block' + (n > 0 && wk && AC.how ? '' : ' dis') + '" data-act="acreview">Review</button><button class="btn sec block" data-act="close" style="margin-top:10px">Cancel</button>', true, true);
@@ -1377,7 +1385,7 @@ function inetFindForm(q) {
   var ql = String(q || '').toLowerCase(), ps = (S.people || []).filter(function (p) { return !ql || plabel(p).toLowerCase().indexOf(ql) >= 0; }).sort(function (a, b) { return String(a.name).toLowerCase() < String(b.name).toLowerCase() ? -1 : 1; }).slice(0, 40);
   return ps.map(function (p) { return '<div data-act="inetfound" data-id="' + esc(p.id) + '" style="display:flex;justify-content:space-between;padding:12px 4px;border-bottom:1px solid var(--line);cursor:pointer"><b>' + esc(plabel(p)) + '</b>' + (p.watch ? wsw(p.watch) : '<span class="muted">no shift</span>') + '</div>'; }).join('') || '<div class="muted" style="padding:10px 4px">Nobody matches.</div>';
 }
-function inetFind() { modal('<h2>Find a person</h2><div class="sq"><input id="inf-q" placeholder="Search a name" autocomplete="off"></div><div class="list" id="inf-list">' + inetFindForm('') + '</div><div class="muted" style="margin-top:8px">Tap a name. If the person is on another shift, you are asked to move them to ' + esc(AC.wk || 'this shift') + '.</div><button class="btn sec block" data-act="inetaddp" style="margin-top:10px">➕ Add a person who is not on the list</button><button class="btn sec block" data-act="inetback" style="margin-top:10px">Back</button>', true); }
+function inetFind() { modal('<h2>Find a person</h2><div class="sq"><input id="inf-q" placeholder="Search a name" autocomplete="off"></div><div class="list" id="inf-list">' + inetFindForm('') + '</div><div class="muted" style="margin-top:8px">Tap a name. If the person is on another shift, you are asked to move them to ' + esc(AC.wk || 'this shift') + '.</div><button class="btn sec block" data-act="inetaddp" style="margin-top:10px">➕ Add a person who is not on the list</button><button class="btn sec block" data-act="inetback" style="margin-top:10px">Back</button>'); }
 function inetFound(pid) {
   var p = (S.people || []).filter(function (x) { return x.id === pid; })[0]; if (!p || !AC) return; AC.ticks = AC.ticks || {};
   if (p.watch === AC.wk) { AC.ticks[pid] = 1; return acForm(); }
@@ -1389,14 +1397,16 @@ function inetMoveOk() {
   var pid = INETUI.mv, p = (S.people || []).filter(function (x) { return x.id === pid; })[0]; if (!p || !AC) return; var from = p.watch || '', to = AC.wk;
   setDoc(ref('people/' + pid), { watch: to, movedBy: EMAIL, movedAt: Date.now() }, { merge: true }).then(function () { AC.ticks[pid] = 1; tellBosses('pm' + Date.now().toString(36), 'pmove', { who: myName(), what: plabel(p) + ' from ' + (from || 'no shift') + ' to ' + to, from: from, to: to }); acForm(); }).catch(function (e) { console.error(e); toast(errText(e)); });
 }
-/* the reminder on the 1st of every month: collect the internet money for the month that just began */
+/* the reminder: from the 1st to the 7th of every month, the person in control is reminded to collect the internet for the shift they are on, until everyone on it has paid or is away */
+var INETREMSEEN = {};
+function inetRemindNeed() {
+  var c = inetCfg(), d = new Date(); if (!inetOn() || !c.remind || !c.from || OWNERVIEW || !inControl() || !S.state || !S.state.shift || d.getDate() > 7) return null;
+  var wk = S.state.shift.name, mk = mkOf(d), paid = inetPaidMap(), all = inetPeople(wk).filter(function (p) { return mk >= inetStart(p) && !inetIsNA(p.id, mk); }); if (!all.length) return null;
+  var need = all.filter(function (p) { return !((paid[p.id] || {})[mk] > 0.004); }); return need.length ? { wk: wk, mk: mk, need: need, total: all.length, amt: c.amount, sid: S.state.shift.sid || '' } : null;
+}
 function inetRemind() {
-  var c = inetCfg(); if (!inetOn() || !c.remind || !c.from || OWNERVIEW || !inControl() || !S.state || $('#modal').innerHTML || (!$('#spage').hidden)) return;
-  var d = new Date(), key = 'inetrem' + mkOf(d) + '-' + d.getDate(); if (d.getDate() !== 1) return;
-  try { var sn = Number(localStorage.getItem(key) || 0); if (sn === 1 || Date.now() < sn) return; } catch (e) { return; }
-  var paid = inetPaidMap(), mk = mkOf(d), need = (S.people || []).filter(function (p) { return p.watch && inetSt(p, mk, paid) === 'empty' && !(paid[p.id] && paid[p.id][mk]) && !inetIsNA(p.id, mk) && mk >= inetStart(p); });
-  if (!need.length) return;
-  modal('<h2>🌐 Collect internet for ' + MONTHS[d.getMonth()] + '</h2><div class="muted" style="font-size:14px;color:var(--ink)">It is the 1st. Collect the internet money for this month: ' + money(c.amount) + ' each. ' + need.length + (need.length === 1 ? ' person has' : ' people have') + ' not paid yet.</div><button class="btn green block" data-act="inetremgo">Collect now</button><button class="btn sec block" data-act="inetremlater" style="margin-top:10px">Remind me later</button>');
+  var rn = inetRemindNeed(); if (!rn || $('#modal').innerHTML || !$('#spage').hidden) return; var key = rn.mk + '|' + rn.sid + '|' + EMAIL; if (INETREMSEEN[key]) return; INETREMSEEN[key] = 1;
+  modal('<div style="font-size:32px;text-align:center">🌐</div><h2 style="text-align:center">Collect internet for ' + MONTHS[+rn.mk.slice(5) - 1] + '</h2><p style="text-align:center;margin:6px 0"><b>' + rn.need.length + ' of ' + rn.total + ' people</b> on the ' + shPill(rn.wk) + ' shift have not paid yet. ' + money(rn.amt) + ' each.</p><div class="card" style="background:var(--soft);box-shadow:none;text-align:center;font-size:13px">' + rn.need.slice(0, 6).map(function (p) { return esc(plabel(p)); }).join(', ') + (rn.need.length > 6 ? ' and ' + (rn.need.length - 6) + ' more' : '') + '</div><div class="muted" style="text-align:center;font-size:12.5px">This shows when you take control, until your shift has paid or it is the 8th.</div><button class="btn green block" data-act="inetremgo">Collect now</button><button class="btn sec block" data-act="close" style="margin-top:10px">Not now</button>');
 }
 /* the president's settings */
 function inetSave(patch) {
@@ -2148,6 +2158,7 @@ function alTodo() {   /* what waits for this person's decision */
   if (pc) out.push(alCard('🔔', 'r', ({ offer: 'You were offered the president role', vote: 'Vote: change the president', challenge: 'The president is about to change' }[pc]), pcLine(), { act: 'pcview', btn: AL_REVIEW }));
   if (canApprove()) (S.requests || []).forEach(function (r) { out.push(alCard('👤', 'b', esc(r.name) + ' asked for access', esc(r.watch || '') + (r.at ? ' · ' + alTime(r.at) : '') + ' · waiting for you to accept or decline', { act: 'rqopen', id: r.email, btn: AL_REVIEW })); });
   if (isPres()) PREQ.filter(function (r) { return r.status === 'pending'; }).forEach(function (r) { out.push(alCard('🏢', 'b', esc(r.name) + ' asks to start a workplace', esc(r.place || '') + (r.at ? ' · ' + new Date(r.at).toLocaleDateString() : ''), { act: 'prlist', btn: AL_REVIEW })); });
+  var irn = inetRemindNeed(); if (irn) out.push(alCard('🌐', 'b', 'Collect internet for ' + MONTHS[+irn.mk.slice(5) - 1] + ' · ' + esc(irn.wk) + ' shift', irn.need.length + ' of ' + irn.total + ' people have not paid · ' + money(irn.amt) + ' each', { act: 'inetremgo', btn: 'Open the collection ›' }));
   mvOpen().forEach(function (m) { out.push(mvCard(m)); });
   if (fixCan()) (S.fixreqs || []).filter(function (r) { return r.status === 'open'; }).forEach(function (r) { out.push(fixreqCard(r)); });
   (S.corrs || []).forEach(function (c) { if (!corrOptional(c) && corrCanDecide(c)) out.push(alCard('✎', 'r', 'Handover mistake: ' + corrBy(c) + ' asks to correct the ' + corrTitle(c) + ' handover', esc(corrLines(c).join(' · ').replace(/<[^>]+>/g, '')) + ' · ' + esc(c.reason || '') + ' · waiting for you to accept or decline', { act: 'corrreview', id: c.id, btn: AL_REVIEW })); });
@@ -2288,7 +2299,7 @@ function acForm() {
   fundEvs(fk).forEach(function (e) { if (e.type === 'addcash' && dkey(new Date(e.t)).slice(0, 7) === mon) put[e.forWk] = 1; });
   var seen = Object.keys(S.funds || {}).filter(function (k) { return k !== 'internet-payment'; }).map(function (k) { return S.funds[k].name; });
   var sealed = AC.how === 'sealed', wkSel = '<select data-ac="wk" style="width:100%"><option value="">Choose…</option>' + WATCHES.map(function (w) { return '<option' + (AC.wk === w ? ' selected' : '') + '>' + esc(w) + '</option>'; }).join('') + '</select>';
-  modal('<h2>➕ Add cash</h2><p class="muted" style="margin:0 0 8px">Money put in the cash box for a bill. It is kept under that name until it is used.</p><div class="card"><label>What is it for? <b style="color:var(--exp)">*</b></label><div class="chips eqchips" style="margin-bottom:8px"><button data-act="acchip" data-v="internet" class="' + (AC.kind === 'internet' ? 'on' : '') + '">' + INTERNET + '</button><button data-act="acchip" data-v="other" class="' + (AC.kind === 'other' ? 'on' : '') + '">Other</button></div>' +
+  modal('<h2>➕ Add cash</h2><p class="muted" style="margin:0 0 8px">Money put in the cash box for a bill. It is kept under that name until it is used.</p>' + inetSetupNote() + '<div class="card"><label>What is it for? <b style="color:var(--exp)">*</b></label><div class="chips eqchips" style="margin-bottom:8px"><button data-act="acchip" data-v="internet" class="' + (AC.kind === 'internet' ? 'on' : '') + '">' + INTERNET + '</button><button data-act="acchip" data-v="other" class="' + (AC.kind === 'other' ? 'on' : '') + '">Other</button></div>' +
     (AC.kind === 'other' ? '<div class="f"><label>Describe it <b style="color:var(--exp)">*</b></label><input data-ac="desc" value="' + esc(AC.desc) + '" placeholder="e.g. Generator oil change" autocomplete="off"></div>' + (seen.length ? '<div class="muted" style="margin:-4px 0 8px;font-size:12.5px">Seen before: ' + seen.map(function (n) { return '<button class="fch" data-act="acseen" data-v="' + esc(n) + '">' + esc(n) + '</button>'; }).join(' ') + '</div>' : '') : '') +
     '<label>How did it come? <b style="color:var(--exp)">*</b></label>' +
     '<div class="frow" data-act="achow" data-v="sealed" style="border-left:2px solid var(--ok);padding-left:8px"><div class="fbox' + (sealed ? ' on' : '') + '">' + (sealed ? '✓' : '') + '</div><span class="grow"><b>Sealed</b>, the amount is written on it<br><span class="muted" style="font-size:12.5px">You do not open it. It stays in the cash box, outside the count, until someone opens it.</span></span></div>' +
@@ -7184,11 +7195,13 @@ document.addEventListener('click', function (e) {
   else if (a === 'chnone') { CH.none = !CH.none; if (CH.none) CH.receipt = ''; chForm(); }
   else if (a === 'chreview') chReview();
   else if (a === 'inetset') inetSettings();
+  else if (a === 'inetsetup') { AC = null; closeModal(); inetSettings(); }
   else if (a === 'inetcmo') { INETUI.mk = mkAdd(inetMk(), +b.dataset.v); if (INETUI.mk > mkOf(Date.now())) INETUI.mk = mkOf(Date.now()); render(); }
   else if (a === 'inetpick') { INETUI.py = +inetMk().slice(0, 4); inetPickMonth(); }
   else if (a === 'inetpickyr') { INETUI.py = (INETUI.py || +inetMk().slice(0, 4)) + +b.dataset.v; inetPickMonth(); }
   else if (a === 'inetpickm') { INETUI.mk = b.dataset.v; closeModal(); render(); var tp = WPS[WPS.length - 1]; if (tp && tp.fn === inetPage && !$('#spage').hidden) inetPage(); }
   else if (a === 'inetshift') { INETUI.wk = b.dataset.v === INETUI.wk && b.closest('#spage') ? '' : b.dataset.v; if (!b.closest('#spage')) INETUI.tab = 'paid'; if (b.closest('#spage')) inetPage(); else fundPage(INTID); }
+  else if (a === 'inetedit') { INETUI.ed = b.dataset.v || ''; inetPage(); }
   else if (a === 'inetmo') { var m0 = inetMk(); INETUI.mk = mkAdd(m0, +b.dataset.v); inetPage(); }
   else if (a === 'inettab') { INETUI.tab = b.dataset.v; inetPage(); }
   else if (a === 'inetadd') { if (!inControl()) return toast('You must be in control to add cash'); AC = { step: '', kind: 'internet', desc: '', amount: '', who: '', whoId: '', wk: '', how: '', ticks: {}, mo: INETUI.mk || '' }; acForm(); }
@@ -7207,8 +7220,7 @@ document.addEventListener('click', function (e) {
   else if (a === 'inetfound') inetFound(id);
   else if (a === 'inetmoveok') inetMoveOk();
   else if (a === 'inetaddp') pedit('', 'inet');
-  else if (a === 'inetremgo') { closeModal(); try { localStorage.setItem('inetrem' + mkOf(new Date()) + '-1', '1'); } catch (x) {} AC = { step: '', kind: 'internet', desc: '', amount: '', who: '', whoId: '', wk: '', how: '', ticks: {}, mo: mkOf(new Date()) }; acForm(); }
-  else if (a === 'inetremlater') { closeModal(); try { localStorage.setItem('inetrem' + mkOf(new Date()) + '-1', String(Date.now() + 3 * 36e5)); } catch (x) {} }
+  else if (a === 'inetremgo') { var rn = inetRemindNeed(); closeModal(); if (!rn) return toast('Everyone on your shift has paid'); if ($('#spage') && !$('#spage').hidden) spClose(); AC = { step: '', kind: 'internet', desc: '', amount: '', who: '', whoId: '', wk: rn.wk, how: '', ticks: {}, mo: rn.mk }; acForm(); }
   else if (a === 'inetsw') { var k = b.dataset.v, cc = inetCfg(), pt = {}; pt[k] = !cc[k]; inetSave(pt); }
   else if (a === 'inetmode') inetSave({ mode: b.dataset.v });
   else if (a === 'inetexrm') inetNaSet(id, false);
