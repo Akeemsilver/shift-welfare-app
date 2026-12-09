@@ -328,7 +328,7 @@ function writeBatch(db) {
   }
   var f = { set: function () { return f; }, update: function () { return f; }, delete: function () { return f; }, commit: function () { return Promise.reject(VIEWERR()); } }; return f;
 }
-var APP_VERSION = '4.29', RULES_VERSION = '2.46';   /* shown in Settings; the deploy zip and the rules file carry the same numbers */
+var APP_VERSION = '4.30', RULES_VERSION = '2.46';   /* shown in Settings; the deploy zip and the rules file carry the same numbers */
 /* ---------- the workplace settings (places/{pid}/config/main); until it is read, Couva's own values are used ---------- */
 var DEFAULT_CFG = {
   shifts: [{ name: 'Black', color: '#14181C' }, { name: 'White', color: '#FFFFFF' }, { name: 'Blue', color: '#1F6FA8' }, { name: 'Red', color: '#C7361F' }],
@@ -1240,7 +1240,7 @@ function fundPage(id, raw) {
   wpPage(fundPage, [id, raw], h, true);
 }
 /* ---------- Internet collection (4.27): who paid each month, who owes, the president's settings ---------- */
-var INETUI = { tab: 'paid', mk: '', wk: '' }, INTID = 'internet-payment', MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+var INETUI = { tab: 'paid', mk: '', wk: '', cx: false }, INTID = 'internet-payment', MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 function inetCfg() { var c = S.inet || {}; return { amount: r2(num(c.amount) || 0), track: c.track !== false, owe: c.owe !== false, remind: c.remind !== false, from: c.from || '', mode: c.mode === 'pot' ? 'pot' : 'even', fixes: Array.isArray(c.fixes) ? c.fixes : [] }; }
 function inetOn() { var c = inetCfg(); return c.amount > 0 && c.track; }
 function inetPot() { return inetCfg().mode === 'pot'; }
@@ -1332,10 +1332,12 @@ function inetMonthBy(mk) {   /* what each shift collected, by the date the money
 }
 function inetCountStrip(f) {   /* inside the Stored cash list on the Count screen: the one total, then the month and what each shift paid in it */
   var mk = inetMk(), d = inetMonthBy(mk), cur = mkOf(Date.now());
-  return '<div class="stfund" data-act="stfund" data-id="' + esc(f.id) + '" style="display:block"><div style="display:flex;justify-content:space-between;align-items:center"><span><b>' + esc(f.name) + '</b><br><span class="muted" style="font-size:12.5px">TOTAL still stored · all months together</span></span><b>' + money(f.bal || 0) + ' ›</b></div>' +
+  var head = '<div class="stfund" data-act="inetcx" style="display:block"><div style="display:flex;justify-content:space-between;align-items:center"><span><b>' + esc(f.name) + '</b><br><span class="muted" style="font-size:12.5px">TOTAL still stored · all months together</span></span><b>' + money(f.bal || 0) + ' ' + (INETUI.cx ? '⌃' : '⌄') + '</b></div>';
+  if (!INETUI.cx) return head + '</div>';
+  return head +
     '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;background:var(--soft);border-radius:14px;padding:6px 8px;margin-top:8px"><button class="btn sec sm" data-act="inetcmo" data-v="-1" aria-label="Earlier month" style="width:38px">‹</button><button data-act="inetpick" style="flex:1;border:1.5px solid #1b5fa8;background:var(--card,#fff);border-radius:12px;padding:3px 8px;text-align:center;cursor:pointer;color:inherit"><span style="display:block;font-size:10.5px;font-weight:700;color:#1b5fa8">TAP TO PICK A MONTH</span><b style="font-size:16px">' + mkLab(mk) + ' ▾</b></button><button class="btn sec sm" data-act="inetcmo" data-v="1" aria-label="Later month" style="width:38px"' + (mk >= cur ? ' disabled' : '') + '>›</button></div>' +
     '<div style="display:grid;grid-template-columns:repeat(' + Math.max(1, WATCHES.length) + ',1fr);gap:6px;margin-top:8px">' + WATCHES.map(function (w) { var x = d.by[w] || { amt: 0, n: 0 }; return '<div data-act="inetshift" data-v="' + esc(w) + '" style="background:var(--soft);border-radius:12px;padding:7px 2px;text-align:center;cursor:pointer">' + shPill(w) + '<b style="display:block;margin-top:5px;font-size:15px">' + money(x.amt) + '</b><span class="muted" style="font-size:11px">' + (x.n ? x.n + (x.n === 1 ? ' person' : ' people') : 'nobody') + '</span></div>'; }).join('') + '</div>' +
-    '<div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:8px;font-size:13.5px"><span class="muted">Collected in ' + MONTHS[+mk.slice(5) - 1] + ' · all shifts</span><b style="color:var(--ok);font-size:16px">' + money(d.tot) + '</b></div>' + (mk === cur ? '<div class="muted" style="font-size:12px;margin-top:2px">' + d.n + (d.n === 1 ? ' person' : ' people') + ' · starts again at $0 on the 1st</div>' : '') + '</div>';
+    '<div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:8px;font-size:13.5px"><span class="muted">Collected in ' + MONTHS[+mk.slice(5) - 1] + ' · all shifts</span><b style="color:var(--ok);font-size:16px">' + money(d.tot) + '</b></div>' + (mk === cur ? '<div class="muted" style="font-size:12px;margin-top:2px">' + d.n + (d.n === 1 ? ' person' : ' people') + ' · starts again at $0 on the 1st</div>' : '') + '<button class="btn sec sm block" data-act="stfund" data-id="' + esc(f.id) + '" style="margin-top:8px">Open the Internet page ›</button></div>';
 }
 function inetPickMonth() {
   var yr = INETUI.py || +inetMk().slice(0, 4), cur = mkOf(Date.now());
@@ -7246,7 +7248,8 @@ document.addEventListener('click', function (e) {
   else if (a === 'soto') { SO.to = b.dataset.v; sealOutForm(); }
   else if (a === 'sealoutreview') sealOutReview();
   else if (a === 'sealcancel') { var sc = S.seals[id]; closeModal(); if (sc) askConfirm('Cancel this entry?', 'The sealed <b>' + esc(sc.fundName) + '</b> (' + money(sc.amt) + ' written on it) was added by mistake. It is removed.', 'Yes, cancel it', function () { cancelEvent(id, 'Sealed cash added by mistake'); }); }
-  else if (a === 'stfold') { STOPEN = !STOPEN; render(); }
+  else if (a === 'stfold') { STOPEN = !STOPEN; INETUI.cx = false; render(); }
+  else if (a === 'inetcx') { INETUI.cx = !INETUI.cx; render(); }
   else if (a === 'stpage') storedPage();
   else if (a === 'stfund') { closeModal(); fundPage(id); }
   else if (a === 'stdet') stDet(id);
