@@ -164,7 +164,7 @@ nav button.on{color:var(--link);background:var(--soft)}
 .stn{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--brand);color:#fff;font-size:12px;margin-right:4px}.prog{height:8px;background:var(--dis);border-radius:4px;margin:6px 0 4px;overflow:hidden}.prog i{display:block;height:100%;background:var(--ok)}.lkrow{display:flex;align-items:center;gap:12px;padding:10px 8px;margin:2px -8px;border-radius:12px;background:rgba(46,139,87,.12)}
 .dots{width:34px;height:34px;border-radius:50%;display:inline-grid;place-items:center;font-size:20px;font-weight:700;color:var(--brand);background:var(--soft);flex:none;cursor:pointer}
 .opt{display:flex;gap:12px;align-items:center;background:var(--surface);border:2px solid var(--secb);border-radius:14px;padding:12px;margin-top:10px;cursor:pointer}.opt b{display:block;font-size:16px}.opt span{font-size:12.5px;color:var(--muted)}.opt .ic{font-size:24px}
-.two{display:flex;gap:10px}.newt{background:var(--ok-bg);color:var(--ok);font-weight:700;font-size:11px;border-radius:8px;padding:1px 7px;margin-left:4px}.xbox{width:24px;height:24px;border-radius:6px;background:var(--exp-bg);color:var(--exp);font-weight:800;font-size:13px;line-height:24px;text-align:center;flex:none;margin-right:10px}.yh,.yr{display:flex;align-items:center;gap:0;padding:8px 4px;border-top:1px solid var(--line)}.yh{border-top:0;padding:0 4px 4px}.ym{width:14px;text-align:center;font-size:11px;font-weight:800;color:var(--muted);flex:none;line-height:16px}.ym.ok{color:var(--ok)}.ym.bad{color:var(--exp)}.ym.na{color:#1b5fa8;background:#e1ecfb;border-radius:3px}.yo{width:52px;text-align:right;font-weight:700;font-size:14px;flex:none}.yn{font-size:15px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:6px}.yr.sel{background:var(--soft);border-radius:10px 10px 0 0}.ysel{display:flex;align-items:center;gap:8px;background:var(--soft);border-radius:0 0 10px 10px;padding:4px 10px 10px}.bt{flex:1;border:2px solid var(--secb);border-radius:14px;padding:10px;text-align:center;font-weight:700;color:var(--link);background:var(--surface);font-size:15px}.bt.on{background:var(--brand);color:var(--brand-ink);border-color:var(--brand)}.away{display:inline-block;font-size:12.5px;font-weight:700;color:#1b5fa8;border:1.5px solid #1b5fa8;border-radius:999px;padding:3px 11px;cursor:pointer;white-space:nowrap}
+#ibg{z-index:50}.two{display:flex;gap:10px}.newt{background:var(--ok-bg);color:var(--ok);font-weight:700;font-size:11px;border-radius:8px;padding:1px 7px;margin-left:4px}.xbox{width:24px;height:24px;border-radius:6px;background:var(--exp-bg);color:var(--exp);font-weight:800;font-size:13px;line-height:24px;text-align:center;flex:none;margin-right:10px}.yh,.yr{display:flex;align-items:center;gap:0;padding:8px 4px;border-top:1px solid var(--line)}.yh{border-top:0;padding:0 4px 4px}.ym{width:14px;text-align:center;font-size:11px;font-weight:800;color:var(--muted);flex:none;line-height:16px}.ym.ok{color:var(--ok)}.ym.bad{color:var(--exp)}.ym.na{color:#1b5fa8;background:#e1ecfb;border-radius:3px}.yo{width:52px;text-align:right;font-weight:700;font-size:14px;flex:none}.yn{font-size:15px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:6px}.yr.sel{background:var(--soft);border-radius:10px 10px 0 0}.ysel{display:flex;align-items:center;gap:8px;background:var(--soft);border-radius:0 0 10px 10px;padding:4px 10px 10px}.bt{flex:1;border:2px solid var(--secb);border-radius:14px;padding:10px;text-align:center;font-weight:700;color:var(--link);background:var(--surface);font-size:15px}.bt.on{background:var(--brand);color:var(--brand-ink);border-color:var(--brand)}.away{display:inline-block;font-size:12.5px;font-weight:700;color:#1b5fa8;border:1.5px solid #1b5fa8;border-radius:999px;padding:3px 11px;cursor:pointer;white-space:nowrap}
 .isw{display:inline-block;position:relative;width:46px;height:26px;border-radius:13px;background:#b9c3cb;flex:none;cursor:pointer;transition:background .15s}.isw i{position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0004;transition:left .15s}.isw.on{background:var(--ok,#1f7a45)}.isw.on i{left:23px}
 .sw{display:inline-block;padding:1px 9px;border-radius:8px;color:#fff;font-size:11px;font-weight:700}
 .sw.None{background:var(--line);color:var(--ink)}
@@ -334,7 +334,7 @@ function writeBatch(db) {
   }
   var f = { set: function () { return f; }, update: function () { return f; }, delete: function () { return f; }, commit: function () { return Promise.reject(VIEWERR()); } }; return f;
 }
-var APP_VERSION = '4.39', RULES_VERSION = '2.47';   /* shown in Settings; the deploy zip and the rules file carry the same numbers */
+var APP_VERSION = '4.40', RULES_VERSION = '2.47';   /* shown in Settings; the deploy zip and the rules file carry the same numbers */
 /* ---------- the workplace settings (places/{pid}/config/main); until it is read, Couva's own values are used ---------- */
 var DEFAULT_CFG = {
   shifts: [{ name: 'Black', color: '#14181C' }, { name: 'White', color: '#FFFFFF' }, { name: 'Blue', color: '#1F6FA8' }, { name: 'Red', color: '#C7361F' }],
@@ -1424,6 +1424,10 @@ function inetDuePop() {   /* the last 5 days of the month: everyone who signs in
   var dn = inetDueNeed(); if (!dn || !dn.soon || $('#modal').innerHTML || !$('#spage').hidden) return; var key = 'swdue_' + PID + '_' + EMAIL + '_' + new Date().toISOString().slice(0, 10), seen = false;
   try { seen = !!localStorage.getItem(key); } catch (x) {} if (seen) return; try { localStorage.setItem(key, '1'); } catch (x) {} inetDue();
 }
+function inetSheet(html, top) {   /* a pop-up on top of the Add cash page: the page stays behind it, not closed */
+  var m = $('#modal'); if (!m || !m.querySelector('#mbg')) return modal(html, top); var o = $('#ibg'); if (o) o.remove();
+  var d = document.createElement('div'); d.className = 'modal' + (top ? ' top' : ''); d.id = 'ibg'; d.innerHTML = '<div>' + html + '</div>'; m.appendChild(d);
+}
 function inetCtl() { if (inControl()) return true; toast('View only: you are not in control'); return false; }
 function inetPaidOn(pid, mk) { var t = 0; (S.fevs || []).forEach(function (e) { if (e.type !== 'addcash' || e.fund !== INTID || !Array.isArray(e.payers)) return; e.payers.forEach(function (p) { if (p.id === pid && (p.mo && p.mo.length ? p.mo : [e.mo || mkOf(e.t)]).indexOf(mk) >= 0 && e.t > t) t = e.t; }); }); return t; }
 function inetShiftCount(w, mk, paid) {   /* how many on a shift have paid for a month; away people are left out; null before the collecting started */
@@ -1478,7 +1482,7 @@ function inetColPop(pid) {   /* the months one person owes in the year, each wit
 }
 function inetColDraw() {
   var cp = INETUI.cp; if (!cp) return; var p = person(cp.pid), n = cp.months.filter(function (m) { return cp.on[m]; }), tot = r2(n.reduce(function (a, m) { return a + inetPrice(m); }, 0));
-  modal('<h2>' + esc(plabel(p)) + ' owes ' + cp.months.length + (cp.months.length === 1 ? ' month' : ' months') + '</h2><div style="display:flex;justify-content:space-between;align-items:center;margin:2px 0 6px"><b>' + n.length + (n.length === 1 ? ' month' : ' months') + ' ticked · ' + money(tot) + '</b><span><a data-act="inetcolall" style="color:var(--link);font-weight:700;cursor:pointer">Select all</a> · <a data-act="inetcolclr" style="color:var(--link);font-weight:700;cursor:pointer">Clear</a></span></div>' +
+  inetSheet('<h2>' + esc(plabel(p)) + ' owes ' + cp.months.length + (cp.months.length === 1 ? ' month' : ' months') + '</h2><div style="display:flex;justify-content:space-between;align-items:center;margin:2px 0 6px"><b>' + n.length + (n.length === 1 ? ' month' : ' months') + ' ticked · ' + money(tot) + '</b><span><a data-act="inetcolall" style="color:var(--link);font-weight:700;cursor:pointer">Select all</a> · <a data-act="inetcolclr" style="color:var(--link);font-weight:700;cursor:pointer">Clear</a></span></div>' +
     '<div style="max-height:46vh;overflow:auto;border-top:1px solid var(--line)">' + cp.months.map(function (m) { var on = cp.on[m]; return '<div class="frow" data-act="inetcoltog" data-v="' + m + '" style="padding:9px 0;border-bottom:1px solid var(--line)"><span class="fbox' + (on ? ' on' : '') + '">' + (on ? '✓' : '') + '</span><span class="grow" style="font-size:15px">' + mkLab(m) + '</span><b>' + money(inetPrice(m)) + '</b></div>'; }).join('') + '</div>' +
     '<button class="btn green block' + (n.length ? '' : ' dis') + '" data-act="inetcolok" style="margin-top:10px">Collect ' + money(tot) + '</button><button class="btn sec block" data-act="inetback" style="margin-top:8px">Cancel</button>');
 }
@@ -1493,7 +1497,7 @@ function inetAct(a, b, id) {
 }
 function inetDots(pid) {
   var p = person(pid); if (!p) return; INETUI.dp = pid; INETUI.mvto = '';
-  modal('<h2>' + esc(plabel(p)) + '</h2><div class="muted">' + (p.watch ? shPill(p.watch) + ' shift' : 'No shift') + '</div>' +
+  inetSheet('<h2>' + esc(plabel(p)) + '</h2><div class="muted">' + (p.watch ? shPill(p.watch) + ' shift' : 'No shift') + '</div>' +
     '<div class="opt" data-act="inetmv"><span class="ic">🔄</span><div><b>Moved to another shift</b><span>Still works at the station. Pick their new shift.</span></div></div>' +
     '<div class="opt" data-act="inetgone"><span class="ic">🚪</span><div><b>No longer works at the station</b><span>They are archived. Nothing is lost.</span></div></div>' +
     '<button class="btn sec block" data-act="inetback" style="margin-top:10px">Cancel</button>');
@@ -1501,8 +1505,8 @@ function inetDots(pid) {
 function inetLinked(p) { return (S.members || []).some(function (m) { return m.personId === p.id; }); }
 function inetMvSheet() {
   var p = person(INETUI.dp); if (!p) return; var to = INETUI.mvto || '';
-  if (inetLinked(p) && !canApprove() && !(myPerson() && myPerson().id === p.id)) return modal('<h2>' + esc(plabel(p)) + '</h2><div class="muted" style="font-size:14px;color:var(--ink)">' + esc(p.name) + ' has their own login, so only they, an admin or the president can move them to another shift.</div><button class="btn sec block" data-act="inetback" style="margin-top:10px">Back</button>');
-  modal('<h2>' + esc(plabel(p)) + ': which shift now?</h2><div class="muted">They leave ' + (p.watch ? esc(p.watch) : 'their shift') + ' and show on the new shift. What they already paid stays paid.</div><div class="shbs" style="margin-top:12px">' + WATCHES.filter(function (w) { return w !== p.watch; }).map(function (w) { return shBtn(w, to === w, { n: 0, t: 0 }, 'inetmvpick').replace(/<small>.*?<\/small>/, ''); }).join('') + '</div>' +
+  if (inetLinked(p) && !canApprove() && !(myPerson() && myPerson().id === p.id)) return inetSheet('<h2>' + esc(plabel(p)) + '</h2><div class="muted" style="font-size:14px;color:var(--ink)">' + esc(p.name) + ' has their own login, so only they, an admin or the president can move them to another shift.</div><button class="btn sec block" data-act="inetback" style="margin-top:10px">Back</button>');
+  inetSheet('<h2>' + esc(plabel(p)) + ': which shift now?</h2><div class="muted">They leave ' + (p.watch ? esc(p.watch) : 'their shift') + ' and show on the new shift. What they already paid stays paid.</div><div class="shbs" style="margin-top:12px">' + WATCHES.filter(function (w) { return w !== p.watch; }).map(function (w) { return shBtn(w, to === w, { n: 0, t: 0 }, 'inetmvpick').replace(/<small>.*?<\/small>/, ''); }).join('') + '</div>' +
     '<div class="card" style="background:#e8f1fb;border-left:3px solid #1b5fa8;box-shadow:none;font-size:13px;padding:8px 10px;margin-top:10px">The move is saved in Notifications, with your name.</div>' +
     '<button class="btn green block' + (to ? '' : ' dis') + '" data-act="inetmvgo">' + (to ? 'Move ' + esc(p.name) + ' to ' + esc(to) : 'Pick a shift') + '</button><button class="btn sec block" data-act="inetback" style="margin-top:10px">Back</button>');
 }
@@ -1512,8 +1516,8 @@ function inetMvGo() {
 }
 function inetGoneAsk() {
   var p = person(INETUI.dp); if (!p) return;
-  if (inetLinked(p)) return modal('<h2>' + esc(plabel(p)) + '</h2><div class="muted" style="font-size:14px;color:var(--ink)">' + esc(p.name) + ' has their own login. Ask the president to remove their login first.</div><button class="btn sec block" data-act="inetback" style="margin-top:10px">Back</button>');
-  modal('<h2>' + esc(p.name) + ' no longer works at the station?</h2><div class="muted" style="font-size:14px;color:var(--ink)">They are archived. They disappear from the shift lists and from who owes, but their payments and history stay.</div><div class="card" style="background:var(--soon-bg);box-shadow:none;margin-top:8px;font-size:13.5px">Archived people can be brought back later. If someone adds the same name, the app offers the archived person first.</div><button class="btn red block" data-act="inetgonego">Yes, archive ' + esc(p.name) + '</button><button class="btn sec block" data-act="inetback" style="margin-top:10px">Cancel</button>');
+  if (inetLinked(p)) return inetSheet('<h2>' + esc(plabel(p)) + '</h2><div class="muted" style="font-size:14px;color:var(--ink)">' + esc(p.name) + ' has their own login. Ask the president to remove their login first.</div><button class="btn sec block" data-act="inetback" style="margin-top:10px">Back</button>');
+  inetSheet('<h2>' + esc(p.name) + ' no longer works at the station?</h2><div class="muted" style="font-size:14px;color:var(--ink)">They are archived. They disappear from the shift lists and from who owes, but their payments and history stay.</div><div class="card" style="background:var(--soon-bg);box-shadow:none;margin-top:8px;font-size:13.5px">Archived people can be brought back later. If someone adds the same name, the app offers the archived person first.</div><button class="btn red block" data-act="inetgonego">Yes, archive ' + esc(p.name) + '</button><button class="btn sec block" data-act="inetback" style="margin-top:10px">Cancel</button>');
 }
 function inetGoneGo() {
   var pid = INETUI.dp, p = person(pid); if (!p) return;
@@ -1523,7 +1527,7 @@ function inetGoneGo() {
 function goneSame(name) { var k = nkey(name); return k ? (S.gone || []).filter(function (p) { return nkey(p.name) === k; }) : []; }
 function goneAsk(c, rec, next) {
   GA = { c: c, rec: rec, next: next };
-  modal('<h2>Is this the same person?</h2><div class="muted">An archived person has this name.</div>' + c.map(function (p, i) {
+  inetSheet('<h2>Is this the same person?</h2><div class="muted">An archived person has this name.</div>' + c.map(function (p, i) {
     return '<div class="card" style="box-shadow:none;border:2px solid var(--ok);margin:10px 0 0"><b style="font-size:17px">' + esc(p.name) + '</b>' + (p.no ? ' <span class="shp" style="background:var(--soft);color:var(--muted)">#' + esc(p.no) + '</span>' : '') + '<div class="muted">' + (p.goneWatch ? 'Was on ' + esc(p.goneWatch) + ' · ' : '') + 'archived ' + (p.goneAt ? new Date(p.goneAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '') + (p.goneBy ? ' by ' + esc(p.goneBy) : '') + '</div></div><button class="btn green block" data-act="gonback" data-i="' + i + '">Yes, it is them. Bring them back</button>';
   }).join('') + '<button class="btn sec block" data-act="gonnew" style="margin-top:10px">No, add a new person</button><button class="btn sec block" data-act="inetback" style="margin-top:10px">Cancel</button>');
 }
@@ -1533,19 +1537,19 @@ function goneBack(i) {
 }
 function inetNameAsk(pid) {
   var p = (S.people || []).filter(function (x) { return x.id === pid; })[0]; if (!p) return; var na = inetIsNA(pid, mkOf(Date.now()));
-  modal('<h2>' + esc(plabel(p)) + '</h2>' + (na ? '<div class="muted" style="font-size:14px;color:var(--ink)">Marked N/A. No internet is due while they are away.</div><button class="btn green block" data-act="inetnaset" data-id="' + esc(pid) + '" data-v="0">Bring back</button>' : '<div class="muted" style="font-size:14px;color:var(--ink)">Not paying internet for now, for example on vacation?</div><button class="btn block" data-act="inetnaset" data-id="' + esc(pid) + '" data-v="1" style="background:#1b5fa8">Mark N/A</button>') + '<button class="btn sec block" data-act="inetback" style="margin-top:10px">Cancel</button>');
+  inetSheet('<h2>' + esc(plabel(p)) + '</h2>' + (na ? '<div class="muted" style="font-size:14px;color:var(--ink)">Marked N/A. No internet is due while they are away.</div><button class="btn green block" data-act="inetnaset" data-id="' + esc(pid) + '" data-v="0">Bring back</button>' : '<div class="muted" style="font-size:14px;color:var(--ink)">Not paying internet for now, for example on vacation?</div><button class="btn block" data-act="inetnaset" data-id="' + esc(pid) + '" data-v="1" style="background:#1b5fa8">Mark N/A</button>') + '<button class="btn sec block" data-act="inetback" style="margin-top:10px">Cancel</button>');
 }
 function inetFindForm(q) {
   var ql = String(q || '').toLowerCase(), ps = (S.people || []).filter(function (p) { return !ql || plabel(p).toLowerCase().indexOf(ql) >= 0; }).sort(function (a, b) { return String(a.name).toLowerCase() < String(b.name).toLowerCase() ? -1 : 1; }).slice(0, 40);
   return ps.map(function (p) { return '<div data-act="inetfound" data-id="' + esc(p.id) + '" style="display:flex;justify-content:space-between;padding:12px 4px;border-bottom:1px solid var(--line);cursor:pointer"><b>' + esc(plabel(p)) + '</b>' + (p.watch ? wsw(p.watch) : '<span class="muted">no shift</span>') + '</div>'; }).join('') || '<div class="muted" style="padding:10px 4px">Nobody matches.</div>';
 }
-function inetFind() { modal('<h2>Find a person</h2><div class="sq"><input id="inf-q" placeholder="Search a name" autocomplete="off"></div><div class="list" id="inf-list">' + inetFindForm('') + '</div><div class="muted" style="margin-top:8px">Tap a name. If the person is on another shift, you are asked to move them to ' + esc(AC.wk || 'this shift') + '.</div><button class="btn sec block" data-act="inetaddp" style="margin-top:10px">➕ Add a person who is not on the list</button><button class="btn sec block" data-act="inetback" style="margin-top:10px">Back</button>'); }
+function inetFind() { inetSheet('<h2>Find a person</h2><div class="sq"><input id="inf-q" placeholder="Search a name" autocomplete="off"></div><div class="list" id="inf-list">' + inetFindForm('') + '</div><div class="muted" style="margin-top:8px">Tap a name. If the person is on another shift, you are asked to move them to ' + esc(AC.wk || 'this shift') + '.</div><button class="btn sec block" data-act="inetaddp" style="margin-top:10px">➕ Add a person who is not on the list</button><button class="btn sec block" data-act="inetback" style="margin-top:10px">Back</button>'); }
 function inetFound(pid) {
   var p = (S.people || []).filter(function (x) { return x.id === pid; })[0]; if (!p || !AC) return; AC.ticks = AC.ticks || {};
   if (p.watch === AC.wk) { AC.ticks[pid] = 1; return acForm(); }
   var linked = (S.members || []).some(function (m) { return m.personId === pid; }), mine = myPerson() && myPerson().id === pid;
-  if (linked && !mine && !canApprove()) return modal('<h2>' + esc(plabel(p)) + '</h2><div class="muted" style="font-size:14px;color:var(--ink)">' + esc(p.name) + ' has their own login, so only they, an admin or the president can move them to another shift. You can still tick them under their own shift.</div><button class="btn sec block" data-act="inetback" style="margin-top:10px">Back</button>');
-  INETUI.mv = pid; modal('<h2>Move ' + esc(plabel(p)) + ' to ' + esc(AC.wk) + '?</h2><div class="muted" style="font-size:14px;color:var(--ink)">' + esc(p.name) + ' is on the ' + (p.watch ? shPill(p.watch) : 'no') + ' shift. Moving them puts them on the ' + shPill(AC.wk) + ' shift and ticks them for internet.</div><div class="muted" style="margin:6px 0">Their other records are not changed. The president is told that you moved them.</div><button class="btn green block" data-act="inetmoveok">Move and tick</button><button class="btn sec block" data-act="inetback" style="margin-top:10px">Cancel</button>');
+  if (linked && !mine && !canApprove()) return inetSheet('<h2>' + esc(plabel(p)) + '</h2><div class="muted" style="font-size:14px;color:var(--ink)">' + esc(p.name) + ' has their own login, so only they, an admin or the president can move them to another shift. You can still tick them under their own shift.</div><button class="btn sec block" data-act="inetback" style="margin-top:10px">Back</button>');
+  INETUI.mv = pid; inetSheet('<h2>Move ' + esc(plabel(p)) + ' to ' + esc(AC.wk) + '?</h2><div class="muted" style="font-size:14px;color:var(--ink)">' + esc(p.name) + ' is on the ' + (p.watch ? shPill(p.watch) : 'no') + ' shift. Moving them puts them on the ' + shPill(AC.wk) + ' shift and ticks them for internet.</div><div class="muted" style="margin:6px 0">Their other records are not changed. The president is told that you moved them.</div><button class="btn green block" data-act="inetmoveok">Move and tick</button><button class="btn sec block" data-act="inetback" style="margin-top:10px">Cancel</button>');
 }
 function inetMoveOk() {
   var pid = INETUI.mv, p = (S.people || []).filter(function (x) { return x.id === pid; })[0]; if (!p || !AC) return; var from = p.watch || '', to = AC.wk;
@@ -4881,7 +4885,7 @@ function pedit(id, ret) {
   var p = id ? person(id) : { id: '', watch: ret && AC ? AC.wk || '' : '', no: '', rank: 'FF', name: '' };
   PE = { id: id, watch: p.watch, ret: ret || '' };
   var b = id ? balance(id) : 0;
-  modal('<h2>' + (id ? 'Edit person' : 'Add person') + '</h2><div class="card"><label>Watch</label><div class="seg" id="pe-w" style="grid-template-columns:repeat(' + (WATCHES.length + 1) + ',1fr)">' + WATCHES.concat(['']).map(function (w) { return '<button data-act="pewatch" data-w="' + w + '" class="' + (w === p.watch ? 'on' : '') + '" style="font-size:12px">' + (w || 'None') + '</button>'; }).join('') + '</div>' +
+  (ret === 'inet' ? inetSheet : modal)('<h2>' + (id ? 'Edit person' : 'Add person') + '</h2><div class="card"><label>Watch</label><div class="seg" id="pe-w" style="grid-template-columns:repeat(' + (WATCHES.length + 1) + ',1fr)">' + WATCHES.concat(['']).map(function (w) { return '<button data-act="pewatch" data-w="' + w + '" class="' + (w === p.watch ? 'on' : '') + '" style="font-size:12px">' + (w || 'None') + '</button>'; }).join('') + '</div>' +
     '<div class="row f" style="margin-top:10px">' + (useNo() ? '<div style="width:110px"><label>' + esc(SU.noLabel) + '</label><input id="pe-no" inputmode="numeric" value="' + esc(p.no) + '"></div>' : '') + (useRank() ? '<div class="grow"><label>' + esc(SU.rankLabel) + '</label><input id="pe-rank" list="ranks" value="' + esc(p.rank) + '"><datalist id="ranks">' + (PID === 'coover' ? RANKS : []).map(function (r) { return '<option value="' + r + '">'; }).join('') + '</datalist></div>' : '') + '</div>' +
     '<div class="f"><label>Name</label><input id="pe-name" value="' + esc(p.name) + '" autocomplete="off"></div></div>' + (id ? '<div class="card" id="shhist"><div class="muted">Loading…</div></div>' : '') +
     '<button class="btn block" data-act="pesave">Save</button>' +
@@ -7331,6 +7335,7 @@ document.addEventListener('click', function (e) {
   if (hid === 'prof') { PF = { mode: 'day', off: 0 }; WPS = []; return profitModal(); }
   if (e.target.id === 'cf' && e.target.classList.contains('sheetx')) { e.target.remove(); return; }
   if (e.target.id === 'gml') { GM = null; gmClose(); return; }
+  if (e.target.id === 'ibg') { e.target.remove(); return; }
   if (e.target.id === 'mbg') { if (M && !M.personId && !isPres() && $('#who-q, [data-np]')) return; return closeModal(); }
   var b = e.target.closest('[data-act]'); if (!b) return;
   var a = b.dataset.act, id = b.dataset.id, it = id && item(id);
@@ -7402,7 +7407,7 @@ document.addEventListener('click', function (e) {
   else if (a === 'acmo') { AC.mo = mkAdd(AC.mo || mkOf(Date.now()), +b.dataset.v); AC.ticks = {}; AC.yr = +AC.mo.slice(0, 4); AC.sel = ''; acForm(); }
   else if (a === 'inetname') inetNameAsk(id);
   else if (a === 'inetlocked') { var lp = (S.people || []).filter(function (x) { return x.id === id; })[0]; toast((lp ? plabel(lp) : 'This person') + ' already paid. To undo it, cancel the entry in History.'); }
-  else if (a === 'inetback') { if (AC) acForm(); else closeModal(); }
+  else if (a === 'inetback') { if ($('#ibg')) $('#ibg').remove(); else if (AC) acForm(); else closeModal(); }
   else if (a === 'inetfind' || a === 'inetaddp' || a === 'inetnaset' || a === 'inetdots') { if (inetCtl()) inetAct(a, b, id); }
   else if (a === 'inetmvpick') { INETUI.mvto = b.dataset.v; inetMvSheet(); }
   else if (a === 'inetmvgo') inetMvGo();
