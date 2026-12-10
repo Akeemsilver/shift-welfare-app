@@ -1478,9 +1478,15 @@ function inetColPop(pid) {   /* the months one person owes in the year, each wit
 }
 function inetColDraw() {
   var cp = INETUI.cp; if (!cp) return; var p = person(cp.pid), n = cp.months.filter(function (m) { return cp.on[m]; }), tot = r2(n.reduce(function (a, m) { return a + inetPrice(m); }, 0));
-  modal('<h2>' + esc(plabel(p)) + ' owes ' + cp.months.length + (cp.months.length === 1 ? ' month' : ' months') + '</h2><div style="display:flex;justify-content:space-between;align-items:center;margin:2px 0 6px"><b>' + n.length + (n.length === 1 ? ' month' : ' months') + ' ticked · ' + money(tot) + '</b><span><a data-act="inetcolall" style="color:var(--link);font-weight:700;cursor:pointer">Select all</a> · <a data-act="inetcolclr" style="color:var(--link);font-weight:700;cursor:pointer">Clear</a></span></div>' +
+  inetModal('<h2>' + esc(plabel(p)) + ' owes ' + cp.months.length + (cp.months.length === 1 ? ' month' : ' months') + '</h2><div style="display:flex;justify-content:space-between;align-items:center;margin:2px 0 6px"><b>' + n.length + (n.length === 1 ? ' month' : ' months') + ' ticked · ' + money(tot) + '</b><span><a data-act="inetcolall" style="color:var(--link);font-weight:700;cursor:pointer">Select all</a> · <a data-act="inetcolclr" style="color:var(--link);font-weight:700;cursor:pointer">Clear</a></span></div>' +
     '<div style="max-height:46vh;overflow:auto;border-top:1px solid var(--line)">' + cp.months.map(function (m) { var on = cp.on[m]; return '<div class="frow" data-act="inetcoltog" data-v="' + m + '" style="padding:9px 0;border-bottom:1px solid var(--line)"><span class="fbox' + (on ? ' on' : '') + '">' + (on ? '✓' : '') + '</span><span class="grow" style="font-size:15px">' + mkLab(m) + '</span><b>' + money(inetPrice(m)) + '</b></div>'; }).join('') + '</div>' +
     '<button class="btn green block' + (n.length ? '' : ' dis') + '" data-act="inetcolok" style="margin-top:10px">Collect ' + money(tot) + '</button><button class="btn sec block" data-act="inetback" style="margin-top:8px">Cancel</button>');
+}
+/* sheets opened from the Add cash page (the 3 dots, find or add a person, move, archive, collect) go ON TOP of it, so the page stays open behind them */
+function inetModal(html, top) {
+  var host = $('#modal'); if (!AC || !host || !host.querySelector('#mbg')) return modal(html, top);
+  var o = $('#imb'); if (o) o.remove();
+  host.insertAdjacentHTML('beforeend', '<div class="modal' + (top ? ' top' : '') + '" id="imb" style="z-index:70"><div>' + html + '</div></div>');
 }
 /* a person who moved or left: the ⋮ next to a name (the person in control only) */
 var GA = null;
@@ -1493,7 +1499,7 @@ function inetAct(a, b, id) {
 }
 function inetDots(pid) {
   var p = person(pid); if (!p) return; INETUI.dp = pid; INETUI.mvto = '';
-  modal('<h2>' + esc(plabel(p)) + '</h2><div class="muted">' + (p.watch ? shPill(p.watch) + ' shift' : 'No shift') + '</div>' +
+  inetModal('<h2>' + esc(plabel(p)) + '</h2><div class="muted">' + (p.watch ? shPill(p.watch) + ' shift' : 'No shift') + '</div>' +
     '<div class="opt" data-act="inetmv"><span class="ic">🔄</span><div><b>Moved to another shift</b><span>Still works at the station. Pick their new shift.</span></div></div>' +
     '<div class="opt" data-act="inetgone"><span class="ic">🚪</span><div><b>No longer works at the station</b><span>They are archived. Nothing is lost.</span></div></div>' +
     '<button class="btn sec block" data-act="inetback" style="margin-top:10px">Cancel</button>');
@@ -1501,8 +1507,8 @@ function inetDots(pid) {
 function inetLinked(p) { return (S.members || []).some(function (m) { return m.personId === p.id; }); }
 function inetMvSheet() {
   var p = person(INETUI.dp); if (!p) return; var to = INETUI.mvto || '';
-  if (inetLinked(p) && !canApprove() && !(myPerson() && myPerson().id === p.id)) return modal('<h2>' + esc(plabel(p)) + '</h2><div class="muted" style="font-size:14px;color:var(--ink)">' + esc(p.name) + ' has their own login, so only they, an admin or the president can move them to another shift.</div><button class="btn sec block" data-act="inetback" style="margin-top:10px">Back</button>');
-  modal('<h2>' + esc(plabel(p)) + ': which shift now?</h2><div class="muted">They leave ' + (p.watch ? esc(p.watch) : 'their shift') + ' and show on the new shift. What they already paid stays paid.</div><div class="shbs" style="margin-top:12px">' + WATCHES.filter(function (w) { return w !== p.watch; }).map(function (w) { return shBtn(w, to === w, { n: 0, t: 0 }, 'inetmvpick').replace(/<small>.*?<\/small>/, ''); }).join('') + '</div>' +
+  if (inetLinked(p) && !canApprove() && !(myPerson() && myPerson().id === p.id)) return inetModal('<h2>' + esc(plabel(p)) + '</h2><div class="muted" style="font-size:14px;color:var(--ink)">' + esc(p.name) + ' has their own login, so only they, an admin or the president can move them to another shift.</div><button class="btn sec block" data-act="inetback" style="margin-top:10px">Back</button>');
+  inetModal('<h2>' + esc(plabel(p)) + ': which shift now?</h2><div class="muted">They leave ' + (p.watch ? esc(p.watch) : 'their shift') + ' and show on the new shift. What they already paid stays paid.</div><div class="shbs" style="margin-top:12px">' + WATCHES.filter(function (w) { return w !== p.watch; }).map(function (w) { return shBtn(w, to === w, { n: 0, t: 0 }, 'inetmvpick').replace(/<small>.*?<\/small>/, ''); }).join('') + '</div>' +
     '<div class="card" style="background:#e8f1fb;border-left:3px solid #1b5fa8;box-shadow:none;font-size:13px;padding:8px 10px;margin-top:10px">The move is saved in Notifications, with your name.</div>' +
     '<button class="btn green block' + (to ? '' : ' dis') + '" data-act="inetmvgo">' + (to ? 'Move ' + esc(p.name) + ' to ' + esc(to) : 'Pick a shift') + '</button><button class="btn sec block" data-act="inetback" style="margin-top:10px">Back</button>');
 }
@@ -1512,8 +1518,8 @@ function inetMvGo() {
 }
 function inetGoneAsk() {
   var p = person(INETUI.dp); if (!p) return;
-  if (inetLinked(p)) return modal('<h2>' + esc(plabel(p)) + '</h2><div class="muted" style="font-size:14px;color:var(--ink)">' + esc(p.name) + ' has their own login. Ask the president to remove their login first.</div><button class="btn sec block" data-act="inetback" style="margin-top:10px">Back</button>');
-  modal('<h2>' + esc(p.name) + ' no longer works at the station?</h2><div class="muted" style="font-size:14px;color:var(--ink)">They are archived. They disappear from the shift lists and from who owes, but their payments and history stay.</div><div class="card" style="background:var(--soon-bg);box-shadow:none;margin-top:8px;font-size:13.5px">Archived people can be brought back later. If someone adds the same name, the app offers the archived person first.</div><button class="btn red block" data-act="inetgonego">Yes, archive ' + esc(p.name) + '</button><button class="btn sec block" data-act="inetback" style="margin-top:10px">Cancel</button>');
+  if (inetLinked(p)) return inetModal('<h2>' + esc(plabel(p)) + '</h2><div class="muted" style="font-size:14px;color:var(--ink)">' + esc(p.name) + ' has their own login. Ask the president to remove their login first.</div><button class="btn sec block" data-act="inetback" style="margin-top:10px">Back</button>');
+  inetModal('<h2>' + esc(p.name) + ' no longer works at the station?</h2><div class="muted" style="font-size:14px;color:var(--ink)">They are archived. They disappear from the shift lists and from who owes, but their payments and history stay.</div><div class="card" style="background:var(--soon-bg);box-shadow:none;margin-top:8px;font-size:13.5px">Archived people can be brought back later. If someone adds the same name, the app offers the archived person first.</div><button class="btn red block" data-act="inetgonego">Yes, archive ' + esc(p.name) + '</button><button class="btn sec block" data-act="inetback" style="margin-top:10px">Cancel</button>');
 }
 function inetGoneGo() {
   var pid = INETUI.dp, p = person(pid); if (!p) return;
@@ -1523,7 +1529,7 @@ function inetGoneGo() {
 function goneSame(name) { var k = nkey(name); return k ? (S.gone || []).filter(function (p) { return nkey(p.name) === k; }) : []; }
 function goneAsk(c, rec, next) {
   GA = { c: c, rec: rec, next: next };
-  modal('<h2>Is this the same person?</h2><div class="muted">An archived person has this name.</div>' + c.map(function (p, i) {
+  inetModal('<h2>Is this the same person?</h2><div class="muted">An archived person has this name.</div>' + c.map(function (p, i) {
     return '<div class="card" style="box-shadow:none;border:2px solid var(--ok);margin:10px 0 0"><b style="font-size:17px">' + esc(p.name) + '</b>' + (p.no ? ' <span class="shp" style="background:var(--soft);color:var(--muted)">#' + esc(p.no) + '</span>' : '') + '<div class="muted">' + (p.goneWatch ? 'Was on ' + esc(p.goneWatch) + ' · ' : '') + 'archived ' + (p.goneAt ? new Date(p.goneAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '') + (p.goneBy ? ' by ' + esc(p.goneBy) : '') + '</div></div><button class="btn green block" data-act="gonback" data-i="' + i + '">Yes, it is them. Bring them back</button>';
   }).join('') + '<button class="btn sec block" data-act="gonnew" style="margin-top:10px">No, add a new person</button><button class="btn sec block" data-act="inetback" style="margin-top:10px">Cancel</button>');
 }
@@ -1533,19 +1539,19 @@ function goneBack(i) {
 }
 function inetNameAsk(pid) {
   var p = (S.people || []).filter(function (x) { return x.id === pid; })[0]; if (!p) return; var na = inetIsNA(pid, mkOf(Date.now()));
-  modal('<h2>' + esc(plabel(p)) + '</h2>' + (na ? '<div class="muted" style="font-size:14px;color:var(--ink)">Marked N/A. No internet is due while they are away.</div><button class="btn green block" data-act="inetnaset" data-id="' + esc(pid) + '" data-v="0">Bring back</button>' : '<div class="muted" style="font-size:14px;color:var(--ink)">Not paying internet for now, for example on vacation?</div><button class="btn block" data-act="inetnaset" data-id="' + esc(pid) + '" data-v="1" style="background:#1b5fa8">Mark N/A</button>') + '<button class="btn sec block" data-act="inetback" style="margin-top:10px">Cancel</button>');
+  inetModal('<h2>' + esc(plabel(p)) + '</h2>' + (na ? '<div class="muted" style="font-size:14px;color:var(--ink)">Marked N/A. No internet is due while they are away.</div><button class="btn green block" data-act="inetnaset" data-id="' + esc(pid) + '" data-v="0">Bring back</button>' : '<div class="muted" style="font-size:14px;color:var(--ink)">Not paying internet for now, for example on vacation?</div><button class="btn block" data-act="inetnaset" data-id="' + esc(pid) + '" data-v="1" style="background:#1b5fa8">Mark N/A</button>') + '<button class="btn sec block" data-act="inetback" style="margin-top:10px">Cancel</button>');
 }
 function inetFindForm(q) {
   var ql = String(q || '').toLowerCase(), ps = (S.people || []).filter(function (p) { return !ql || plabel(p).toLowerCase().indexOf(ql) >= 0; }).sort(function (a, b) { return String(a.name).toLowerCase() < String(b.name).toLowerCase() ? -1 : 1; }).slice(0, 40);
   return ps.map(function (p) { return '<div data-act="inetfound" data-id="' + esc(p.id) + '" style="display:flex;justify-content:space-between;padding:12px 4px;border-bottom:1px solid var(--line);cursor:pointer"><b>' + esc(plabel(p)) + '</b>' + (p.watch ? wsw(p.watch) : '<span class="muted">no shift</span>') + '</div>'; }).join('') || '<div class="muted" style="padding:10px 4px">Nobody matches.</div>';
 }
-function inetFind() { modal('<h2>Find a person</h2><div class="sq"><input id="inf-q" placeholder="Search a name" autocomplete="off"></div><div class="list" id="inf-list">' + inetFindForm('') + '</div><div class="muted" style="margin-top:8px">Tap a name. If the person is on another shift, you are asked to move them to ' + esc(AC.wk || 'this shift') + '.</div><button class="btn sec block" data-act="inetaddp" style="margin-top:10px">➕ Add a person who is not on the list</button><button class="btn sec block" data-act="inetback" style="margin-top:10px">Back</button>'); }
+function inetFind() { inetModal('<h2>Find a person</h2><div class="sq"><input id="inf-q" placeholder="Search a name" autocomplete="off"></div><div class="list" id="inf-list">' + inetFindForm('') + '</div><div class="muted" style="margin-top:8px">Tap a name. If the person is on another shift, you are asked to move them to ' + esc(AC.wk || 'this shift') + '.</div><button class="btn sec block" data-act="inetaddp" style="margin-top:10px">➕ Add a person who is not on the list</button><button class="btn sec block" data-act="inetback" style="margin-top:10px">Back</button>'); }
 function inetFound(pid) {
   var p = (S.people || []).filter(function (x) { return x.id === pid; })[0]; if (!p || !AC) return; AC.ticks = AC.ticks || {};
   if (p.watch === AC.wk) { AC.ticks[pid] = 1; return acForm(); }
   var linked = (S.members || []).some(function (m) { return m.personId === pid; }), mine = myPerson() && myPerson().id === pid;
-  if (linked && !mine && !canApprove()) return modal('<h2>' + esc(plabel(p)) + '</h2><div class="muted" style="font-size:14px;color:var(--ink)">' + esc(p.name) + ' has their own login, so only they, an admin or the president can move them to another shift. You can still tick them under their own shift.</div><button class="btn sec block" data-act="inetback" style="margin-top:10px">Back</button>');
-  INETUI.mv = pid; modal('<h2>Move ' + esc(plabel(p)) + ' to ' + esc(AC.wk) + '?</h2><div class="muted" style="font-size:14px;color:var(--ink)">' + esc(p.name) + ' is on the ' + (p.watch ? shPill(p.watch) : 'no') + ' shift. Moving them puts them on the ' + shPill(AC.wk) + ' shift and ticks them for internet.</div><div class="muted" style="margin:6px 0">Their other records are not changed. The president is told that you moved them.</div><button class="btn green block" data-act="inetmoveok">Move and tick</button><button class="btn sec block" data-act="inetback" style="margin-top:10px">Cancel</button>');
+  if (linked && !mine && !canApprove()) return inetModal('<h2>' + esc(plabel(p)) + '</h2><div class="muted" style="font-size:14px;color:var(--ink)">' + esc(p.name) + ' has their own login, so only they, an admin or the president can move them to another shift. You can still tick them under their own shift.</div><button class="btn sec block" data-act="inetback" style="margin-top:10px">Back</button>');
+  INETUI.mv = pid; inetModal('<h2>Move ' + esc(plabel(p)) + ' to ' + esc(AC.wk) + '?</h2><div class="muted" style="font-size:14px;color:var(--ink)">' + esc(p.name) + ' is on the ' + (p.watch ? shPill(p.watch) : 'no') + ' shift. Moving them puts them on the ' + shPill(AC.wk) + ' shift and ticks them for internet.</div><div class="muted" style="margin:6px 0">Their other records are not changed. The president is told that you moved them.</div><button class="btn green block" data-act="inetmoveok">Move and tick</button><button class="btn sec block" data-act="inetback" style="margin-top:10px">Cancel</button>');
 }
 function inetMoveOk() {
   var pid = INETUI.mv, p = (S.people || []).filter(function (x) { return x.id === pid; })[0]; if (!p || !AC) return; var from = p.watch || '', to = AC.wk;
@@ -4881,7 +4887,7 @@ function pedit(id, ret) {
   var p = id ? person(id) : { id: '', watch: ret && AC ? AC.wk || '' : '', no: '', rank: 'FF', name: '' };
   PE = { id: id, watch: p.watch, ret: ret || '' };
   var b = id ? balance(id) : 0;
-  modal('<h2>' + (id ? 'Edit person' : 'Add person') + '</h2><div class="card"><label>Watch</label><div class="seg" id="pe-w" style="grid-template-columns:repeat(' + (WATCHES.length + 1) + ',1fr)">' + WATCHES.concat(['']).map(function (w) { return '<button data-act="pewatch" data-w="' + w + '" class="' + (w === p.watch ? 'on' : '') + '" style="font-size:12px">' + (w || 'None') + '</button>'; }).join('') + '</div>' +
+  (ret === 'inet' ? inetModal : modal)('<h2>' + (id ? 'Edit person' : 'Add person') + '</h2><div class="card"><label>Watch</label><div class="seg" id="pe-w" style="grid-template-columns:repeat(' + (WATCHES.length + 1) + ',1fr)">' + WATCHES.concat(['']).map(function (w) { return '<button data-act="pewatch" data-w="' + w + '" class="' + (w === p.watch ? 'on' : '') + '" style="font-size:12px">' + (w || 'None') + '</button>'; }).join('') + '</div>' +
     '<div class="row f" style="margin-top:10px">' + (useNo() ? '<div style="width:110px"><label>' + esc(SU.noLabel) + '</label><input id="pe-no" inputmode="numeric" value="' + esc(p.no) + '"></div>' : '') + (useRank() ? '<div class="grow"><label>' + esc(SU.rankLabel) + '</label><input id="pe-rank" list="ranks" value="' + esc(p.rank) + '"><datalist id="ranks">' + (PID === 'coover' ? RANKS : []).map(function (r) { return '<option value="' + r + '">'; }).join('') + '</datalist></div>' : '') + '</div>' +
     '<div class="f"><label>Name</label><input id="pe-name" value="' + esc(p.name) + '" autocomplete="off"></div></div>' + (id ? '<div class="card" id="shhist"><div class="muted">Loading…</div></div>' : '') +
     '<button class="btn block" data-act="pesave">Save</button>' +
@@ -7402,7 +7408,7 @@ document.addEventListener('click', function (e) {
   else if (a === 'acmo') { AC.mo = mkAdd(AC.mo || mkOf(Date.now()), +b.dataset.v); AC.ticks = {}; AC.yr = +AC.mo.slice(0, 4); AC.sel = ''; acForm(); }
   else if (a === 'inetname') inetNameAsk(id);
   else if (a === 'inetlocked') { var lp = (S.people || []).filter(function (x) { return x.id === id; })[0]; toast((lp ? plabel(lp) : 'This person') + ' already paid. To undo it, cancel the entry in History.'); }
-  else if (a === 'inetback') { if (AC) acForm(); else closeModal(); }
+  else if (a === 'inetback') { var ib = $('#imb'); if (ib) ib.remove(); else if (AC) acForm(); else closeModal(); }
   else if (a === 'inetfind' || a === 'inetaddp' || a === 'inetnaset' || a === 'inetdots') { if (inetCtl()) inetAct(a, b, id); }
   else if (a === 'inetmvpick') { INETUI.mvto = b.dataset.v; inetMvSheet(); }
   else if (a === 'inetmvgo') inetMvGo();
@@ -8400,6 +8406,7 @@ window.addEventListener('popstate', function () {
   if (pad.children.length) { var c = pad.querySelector('[data-p=cancel]'); if (c) c.click(); }
   else if (top && top.id === 'cf') { CONF = null; top.remove(); }
   else if (top && top.id === 'pnp') { top.remove(); }
+  else if (top && top.id === 'imb') { top.remove(); }
   else if (top && top.id === 'instp') { var l = top.querySelector('[data-act=instlater]'); if (l) l.click(); }
   else if (top) closeModal();
   else if (!$('#spage').hidden) { wpBack(); }
