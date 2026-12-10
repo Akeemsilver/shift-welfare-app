@@ -1284,7 +1284,7 @@ function inetStart(p) {   /* someone added from the 5th of a month starts paying
 }
 function inetSt(p, mk, paid) {   /* paid ✓; away N/A; a month that has passed unpaid ✗; this month ✗ only from the 5th; otherwise empty */
   if (((paid[p.id] || {})[mk] || 0) > 0.004) return 'paid';
-  if (mk === mkOf(Date.now()) && inetNaList(p.id).some(function (x) { return x.t === mk; })) return 'empty';   /* came back after the 5th: collect now if you like, no ✗ until next month */
+  if (mk === mkOf(Date.now()) && inetNaList(p.id).some(function (x) { return x.t === mk; }) && !inetNaList(p.id).some(function (x) { return !x.t && x.f <= mk; })) return 'empty';   /* came back after the 5th: collect now if you like, no ✗ until next month (but not when they were marked away AGAIN this month: then they are N/A) */
   if (inetIsNA(p.id, mk)) return 'na';
   if (!inetCfg().from || mk < inetStart(p)) return 'empty'; var cur = mkOf(Date.now());
   if (mk > cur) return 'empty'; if (mk === cur) return new Date().getDate() >= 5 ? 'miss' : 'empty'; return 'miss';
