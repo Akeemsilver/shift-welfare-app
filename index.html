@@ -334,7 +334,7 @@ function writeBatch(db) {
   }
   var f = { set: function () { return f; }, update: function () { return f; }, delete: function () { return f; }, commit: function () { return Promise.reject(VIEWERR()); } }; return f;
 }
-var APP_VERSION = '4.43', RULES_VERSION = '2.47';   /* shown in Settings; the deploy zip and the rules file carry the same numbers */
+var APP_VERSION = '4.44', RULES_VERSION = '2.47';   /* shown in Settings; the deploy zip and the rules file carry the same numbers */
 /* ---------- the workplace settings (places/{pid}/config/main); until it is read, Couva's own values are used ---------- */
 var DEFAULT_CFG = {
   shifts: [{ name: 'Black', color: '#14181C' }, { name: 'White', color: '#FFFFFF' }, { name: 'Blue', color: '#1F6FA8' }, { name: 'Red', color: '#C7361F' }],
@@ -1089,6 +1089,7 @@ document.addEventListener('touchstart', function (e) {
 }, { passive: true });
 document.addEventListener('touchmove', function (e) {
   var t0 = e.touches[0]; if (!t0) return;
+  if (e.touches.length > 1) { clearTimeout(DRAGO.t); DRAGO.t = null; if (DRAGO.on) dragEnd(false); return; }   /* two fingers = pinch zoom, never blocked */
   if (DRAGO.on) { e.preventDefault(); DRAGO.x = t0.clientX; DRAGO.y = t0.clientY; return; }
   if (DRAGO.t && (Math.abs(t0.clientX - DRAGO.sx) > 10 || Math.abs(t0.clientY - DRAGO.sy) > 10)) { clearTimeout(DRAGO.t); DRAGO.t = null; }
 }, { passive: false });
@@ -7283,6 +7284,7 @@ function stepTo(cur, sign, lo, hi) { var n = cur + sign; return Math.max(lo, hi 
 })();
 /* ---------- search pop-ups: only the list scrolls; dragging the title, search box or buttons must not move the page behind ---------- */
 document.addEventListener('touchmove', function (e) {
+  if (e.touches.length > 1 || (window.visualViewport && visualViewport.scale > 1.02)) return;   /* pinch / zoomed: let the browser zoom and pan */
   var t = e.target; if (!t.closest || !t.closest('#mbg.top')) return;
   var l = t.closest('.list'); if (l && l.scrollHeight > l.clientHeight) return;
   if (t.closest('#mbg.top > div') && !t.closest('.list') && t.closest('#mbg.top > div').scrollHeight > t.closest('#mbg.top > div').clientHeight + 1 && !t.closest('.sq')) return;
@@ -7303,6 +7305,7 @@ document.addEventListener('touchmove', function (e) {
     st.top = true;
   }, { passive: true });
   document.addEventListener('touchmove', function (e) {
+    if (e.touches.length > 1 || (window.visualViewport && visualViewport.scale > 1.02)) { if (st && st.on) { st.sh.classList.remove('pulling'); st.sh.style.transform = ''; } st = null; return; }
     if (!st || st.dead) return; var y = e.touches[0].clientY, dy = y - st.y0, dx = Math.abs(e.touches[0].clientX - st.x0);
     if (!st.on) {
       if (Math.abs(dy) < 8 && dx < 8) return;
