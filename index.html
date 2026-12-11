@@ -157,7 +157,7 @@ nav button.on{color:var(--link);background:var(--soft)}
 .pal{display:flex;flex-wrap:wrap;gap:8px}.pal button{width:34px;height:34px;border-radius:50%;border:2px solid var(--secb);padding:0}.pal button.on{border-color:var(--ink);box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--ink)}
 .chips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px}
 .chips button{flex:none;border:2px solid var(--secb);border-radius:18px;height:34px;padding:0 12px;background:var(--field);color:var(--ink);font:inherit;font-size:12px;font-weight:600}
-.chips button.on{border-color:var(--brand);background:var(--soft)}
+.chips button.on{border-color:var(--brand);background:var(--soft)}.chips.inr button{padding:0 2px;font-size:12.5px;white-space:nowrap;min-width:0}
 .ros{display:grid;grid-template-columns:auto 1fr 1fr;gap:4px 10px;font-size:13px;align-items:center}
 .shbs{display:flex;gap:8px;margin-top:4px}.shb{flex:1;border-radius:14px;padding:10px 2px;text-align:center;color:#fff;font-weight:700;font-size:13px;border:3px solid transparent;box-shadow:0 5px 9px rgba(14,27,36,.32),0 1px 2px rgba(14,27,36,.25);cursor:pointer;font-family:inherit}.shb small{display:block;font-weight:600;font-size:11px;margin-top:2px}.shb.lt{color:#1c2b36;box-shadow:inset 0 0 0 1.5px #9aa7b1,0 5px 9px rgba(14,27,36,.22)}.shb.on{border-color:var(--brand);box-shadow:0 0 0 2px #fff inset,0 5px 9px rgba(14,27,36,.32)}.shb.lt.on{box-shadow:0 0 0 2px #fff inset,0 5px 9px rgba(14,27,36,.22)}
 .stor{margin:0 0 12px;background:var(--surface);border-radius:16px;padding:10px 14px;box-shadow:0 1px 3px rgba(0,0,0,.12);border-left:4px solid var(--ok)}.stt{display:flex;justify-content:space-between;align-items:baseline}.stt span:first-child{font-size:11px;font-weight:700;letter-spacing:.06em;color:var(--muted);text-transform:uppercase}.stt b{font-size:16px}.up{color:var(--ok);font-weight:700}.stt .up{font-size:12px}
@@ -334,7 +334,7 @@ function writeBatch(db) {
   }
   var f = { set: function () { return f; }, update: function () { return f; }, delete: function () { return f; }, commit: function () { return Promise.reject(VIEWERR()); } }; return f;
 }
-var APP_VERSION = '4.45', RULES_VERSION = '2.48';   /* shown in Settings; the deploy zip and the rules file carry the same numbers */
+var APP_VERSION = '4.46', RULES_VERSION = '2.48';   /* shown in Settings; the deploy zip and the rules file carry the same numbers */
 /* ---------- the workplace settings (places/{pid}/config/main); until it is read, Couva's own values are used ---------- */
 var DEFAULT_CFG = {
   shifts: [{ name: 'Black', color: '#14181C' }, { name: 'White', color: '#FFFFFF' }, { name: 'Blue', color: '#1F6FA8' }, { name: 'Red', color: '#C7361F' }],
@@ -1344,7 +1344,7 @@ function inetEvSheet(id) {
 function inetPage() {
   var f = S.funds[INTID] || {}, mk = inetMk(), t = INETUI.tab, h = '<h2>Internet</h2><div class="card" style="border-left:2px solid var(--ok)"><div class="muted">TOTAL STILL STORED · ALL MONTHS TOGETHER</div><div style="font-size:28px;font-weight:700">' + money(f.bal || 0) + '</div><a data-act="inetsum" style="color:var(--link);font-weight:700;cursor:pointer;font-size:13px">How it adds up ›</a></div>';
   h += '<div class="row" style="gap:10px;margin-bottom:10px"><button class="btn sec grow" data-act="inetadd">➕ Add cash</button><button class="btn sec grow" data-act="inetpay">💳 Pay the bill</button></div>';
-  h += '<div class="chips" style="margin-bottom:10px">' + [['paid', 'Who paid'], ['owes', 'Who owes'], ['coll', 'Collected']].map(function (x) { return '<button data-act="inettab" data-v="' + x[0] + '" class="' + (t === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div><div class="chips" style="margin-bottom:10px">' + [''].concat(WATCHES).map(function (w) { return '<button data-act="inetshift" data-v="' + esc(w) + '" class="' + (INETUI.wk === w ? 'on' : '') + '">' + (w ? esc(w) : 'All shifts') + '</button>'; }).join('') + '</div>' + inetSlider();
+  h += '<div class="chips inr" style="margin-bottom:10px;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;overflow:visible">' + [['paid', 'Who paid'], ['owes', 'Who owes'], ['coll', 'History']].map(function (x) { return '<button data-act="inettab" data-v="' + x[0] + '" class="' + (t === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div><div class="chips inr" style="margin-bottom:10px;display:grid;grid-template-columns:repeat(5,1fr);gap:6px;overflow:visible">' + [''].concat(WATCHES).map(function (w) { return '<button data-act="inetshift" data-v="' + esc(w) + '" class="' + (INETUI.wk === w ? 'on' : '') + '">' + (w ? esc(w) : 'All shifts') + '</button>'; }).join('') + '</div>' + inetSlider();
   h += t === 'owes' ? inetOwesHtml(mk) : t === 'coll' ? inetCollHtml(mk) : inetPaidHtml(mk);
   wpPage(inetPage, [], h, true);
 }
@@ -1436,6 +1436,9 @@ function inetShiftCount(w, mk, paid) {   /* how many on a shift have paid for a 
   var c = inetCfg(); if (!c.from || mk < c.from) return null; var el = inetPeople(w).filter(function (p) { return (mk >= inetStart(p) && !inetIsNA(p.id, mk)) || (paid[p.id] || {})[mk] > 0.004; });
   return { n: el.filter(function (p) { return (paid[p.id] || {})[mk] > 0.004; }).length, t: el.length };
 }
+function shTile(w, on, cnt, act) {
+  return '<div data-act="' + act + '" data-v="' + esc(w) + '" style="flex:1;background:var(--soft);border:2px solid ' + (on ? 'var(--brand)' : 'transparent') + ';border-radius:12px;padding:7px 2px;text-align:center;cursor:pointer">' + shPill(w) + '<div class="muted" style="font-size:12px;margin-top:3px">' + (cnt ? cnt.n + ' of ' + cnt.t + ' paid' : '–') + '</div></div>';
+}
 function shBtn(w, on, cnt, act) {
   var c = shiftColor(w), m = /^#([0-9a-f]{6})$/i.exec(String(c)), lum = m ? (parseInt(m[1].slice(0, 2), 16) * 299 + parseInt(m[1].slice(2, 4), 16) * 587 + parseInt(m[1].slice(4, 6), 16) * 114) / 1000 : 0;
   return '<button class="shb' + (lum > 190 ? ' lt' : '') + (on ? ' on' : '') + '" data-act="' + act + '" data-v="' + esc(w) + '" style="background:' + c + '">' + esc(w) + '<small>' + (cnt ? cnt.n + ' of ' + cnt.t : '–') + '</small></button>';
@@ -1461,7 +1464,7 @@ function acInetForm() {
   var chips = '<div class="chips eqchips" style="margin-bottom:0"><button data-act="acchip" data-v="internet" class="on">' + INTERNET + '</button><button data-act="acchip" data-v="other">Other</button></div>';
   var fd = S.funds[INTID] || {}, sb = fundSB(INTID), tot = r2(fd.bal || 0), after = r2(tot + add);
   var stored = '<div class="stor"><div class="stt"><span>Stored for internet</span><b>' + money(tot) + (add ? ' <span class="up">→ ' + money(after) + '</span>' : '') + '</b></div><div class="muted" style="font-size:12px;margin-top:3px">' + WATCHES.map(function (w) { return esc(w) + ' ' + money(r2(sb[w] || 0)); }).join(' · ') + (add && wk ? ' <span class="up">(+' + money(add) + ' ' + esc(wk) + ' after this)</span>' : '') + '</div></div>';
-  var shifts = '<div class="shbs">' + WATCHES.map(function (w) { return shBtn(w, wk === w, inetShiftCount(w, mk, paid), 'inetwk'); }).join('') + '</div>';
+  var shifts = '<div class="shbs">' + WATCHES.map(function (w) { return shTile(w, wk === w, inetShiftCount(w, mk, paid), 'inetwk'); }).join('') + '</div>';
   var cnt = wk ? inetShiftCount(wk, mk, paid) : null, pct = cnt && cnt.t ? Math.round(100 * Math.min(cnt.n, cnt.t) / cnt.t) : 0, price = inetPrice(mk);
   var rows = ps.map(function (p) { var st = inetSt(p, mk, paid), on = AC.ticks[p.id] && st !== 'na' && st !== 'paid';
     if (st === 'paid') { var pt = inetPaidOn(p.id, mk); return '<div class="lkrow" data-act="inetlocked" data-id="' + esc(p.id) + '"><span class="fbox on" style="background:var(--ok);border-color:var(--ok)">✓</span><span class="grow"><span style="font-size:14px">' + esc(plabel(p)) + '</span><span class="muted" style="display:block;font-size:11px">Paid' + (pt ? ' ' + new Date(pt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '') + '</span></span><span>🔒</span><span class="dots" data-act="inetdots" data-id="' + esc(p.id) + '">⋮</span></div>'; }
@@ -1472,6 +1475,7 @@ function acInetForm() {
     '<button class="btn sec block" data-act="inetfind" style="margin:10px 0 0;border-style:dashed">🔍 Someone missing? Find or add a person</button>' : '<div class="muted" style="padding:6px 0">Choose the shift first.</div>';
   var sw = c.owe ? '<div class="two" style="margin:10px 0 0"><button class="bt' + (tab === 'paid' ? ' on' : '') + '" data-act="inetsub" data-v="paid">Who paid</button><button class="bt' + (tab === 'owes' ? ' on' : '') + '" data-act="inetsub" data-v="owes">Who owes</button></div>' : '';
   var body = tab === 'owes' && wk ? inetOwesBody(wk, paid) : who;
+  SCKEEP = true;
   modal('<h2>➕ Add cash</h2><p class="muted" style="margin:0 0 8px">Internet money put in the cash box. It is counted into the cash on hand now and kept as stored internet money.</p><div class="card"><label>What is it for? <b style="color:var(--exp)">*</b></label>' + chips + '</div>' + stored +
     '<div class="card"><label><span class="stn">1</span> Which shift? <span class="muted" style="text-transform:none;letter-spacing:0">(paid this month)</span></label>' + shifts +
     '<div style="display:flex;align-items:center;justify-content:space-between;margin:10px 0 0"><button class="btn sec sm" data-act="acmo" data-v="-1">‹</button> <b style="font-size:14px">' + mkLab(mk) + '</b> <button class="btn sec sm" data-act="acmo" data-v="1">›</button></div>' + sw + '</div>' +
@@ -2503,6 +2507,7 @@ function fundSnap() { return fundAll().filter(function (f) { return (f.bal || 0)
 function acName() { return AC.kind === 'internet' ? INTERNET : AC.desc.trim(); }
 function acOpen() { AC = { step: 'what', kind: 'internet', desc: '', amount: '', who: '', whoId: '', wk: '', how: '' }; acForm(); }
 function acWhat() {
+  SCKEEP = true;
   modal('<h2>➕ Add cash</h2><p class="muted" style="margin:0 0 8px">What is this money?</p><button class="btn sec block" data-act="acmode" data-v="stored" style="text-align:left;height:auto;padding:14px;margin-bottom:10px"><b>Stored for a bill</b><div class="muted" style="font-weight:400;font-size:12.5px">Internet or another bill. It stays stored until it is used.</div></button><button class="btn sec block" data-act="acmode" data-v="change" style="text-align:left;height:auto;padding:14px"><b>Change from something bought</b><div class="muted" style="font-weight:400;font-size:12.5px">Money that came back after paying cash for something.</div></button><button class="btn sec block" data-act="acmode" data-v="donation" style="text-align:left;height:auto;padding:14px;margin-top:10px"><b>Donation, event or fundraiser</b><div class="muted" style="font-weight:400;font-size:12.5px">Money from a barbecue, fundraiser or gift. It goes straight into the cash count.</div></button><button class="btn sec block" data-act="close" style="margin-top:12px">Cancel</button>', true, true);
 }
 function acDone() { if (AC && AC.kind === 'donation') return AC.desc.trim() && num(AC.amount) > 0 && AC.who; if (AC && AC.kind === 'internet' && inetOn()) return AC.wk && AC.how && inetPayers().length > 0; return AC && acName() && num(AC.amount) > 0 && AC.who && AC.wk && AC.how; }
@@ -2519,6 +2524,7 @@ function acForm() {
   fundEvs(fk).forEach(function (e) { if (e.type === 'addcash' && dkey(new Date(e.t)).slice(0, 7) === mon) put[e.forWk] = 1; });
   var seen = Object.keys(S.funds || {}).filter(function (k) { return k !== 'internet-payment'; }).map(function (k) { return S.funds[k].name; });
   var sealed = AC.how === 'sealed', wkSel = '<select data-ac="wk" style="width:100%"><option value="">Choose…</option>' + WATCHES.map(function (w) { return '<option' + (AC.wk === w ? ' selected' : '') + '>' + esc(w) + '</option>'; }).join('') + '</select>';
+  SCKEEP = true;
   modal('<h2>➕ Add cash</h2><p class="muted" style="margin:0 0 8px">Money put in the cash box for a bill. It is kept under that name until it is used.</p>' + inetSetupNote() + '<div class="card"><label>What is it for? <b style="color:var(--exp)">*</b></label><div class="chips eqchips" style="margin-bottom:8px"><button data-act="acchip" data-v="internet" class="' + (AC.kind === 'internet' ? 'on' : '') + '">' + INTERNET + '</button><button data-act="acchip" data-v="other" class="' + (AC.kind === 'other' ? 'on' : '') + '">Other</button></div>' +
     (AC.kind === 'other' ? '<div class="f"><label>Describe it <b style="color:var(--exp)">*</b></label><input data-ac="desc" value="' + esc(AC.desc) + '" placeholder="e.g. Generator oil change" autocomplete="off"></div>' + (seen.length ? '<div class="muted" style="margin:-4px 0 8px;font-size:12.5px">Seen before: ' + seen.map(function (n) { return '<button class="fch" data-act="acseen" data-v="' + esc(n) + '">' + esc(n) + '</button>'; }).join(' ') + '</div>' : '') : '') +
     '<label>How did it come? <b style="color:var(--exp)">*</b></label>' +
@@ -3911,12 +3917,12 @@ function toast(m, undoId) {
   var t = $('#toast'); t.innerHTML = '<span>' + esc(m) + '</span>' + (undoId ? '<button data-act="toastundo" data-id="' + undoId + '">UNDO</button><i class="tline"></i>' : '');
   t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(function () { t.classList.remove('show'); }, undoId ? 3000 : 2400);
 }
-var REFRESH = null;
+var REFRESH = null, SCKEEP = false;
 function refreshModal() { if (alTop()) alertsPage(true); var a = document.activeElement; if (REFRESH && !(a && /INPUT|SELECT|TEXTAREA/.test(a.tagName) && $('#modal').contains(a))) REFRESH(); }
 var LASTV = null;
 function xHead(title) { return '<div class="modal sheetx" id="cf"><div><div class="xhd"><b>' + title + '</b><button class="xx" data-act="cno" aria-label="Close">✕</button></div>'; }
 function closeModal() { RXSAMEOK = false; RXFORCE = ''; RXASK = ''; REFRESH = null; CONF = null; RX = null; HOVI = -1; LASTV = null; if (UNSUB) { UNSUB(); UNSUB = null; } $('#modal').innerHTML = ''; }
-function modal(html, top, full) { REFRESH = null; CONF = null; if (UNSUB) { UNSUB(); UNSUB = null; } $('#modal').innerHTML = '<div class="modal' + (top ? ' top' : '') + (full ? ' full' : '') + '" id="mbg"><div>' + html + '</div></div>'; if (full) { var fd = $('#modal #mbg > div'), fb = [], lc; while ((lc = fd.lastElementChild) && lc.tagName === 'BUTTON' && /^(close|scgo|\w*review)$/.test(lc.dataset.act || '')) { fb.unshift(lc); fd.removeChild(lc); } if (fb.length) { var bar = document.createElement('div'); bar.className = 'fbar'; fb.forEach(function (x) { bar.appendChild(x); }); fd.appendChild(bar); } } }   /* top: pop-ups with a search box stay at the top so the keyboard never covers the results */
+function modal(html, top, full) { var sk0 = 0; if (SCKEEP) { SCKEEP = false; var od = $('#modal #mbg > div'); if (od && od.querySelector('h2') && /Add cash/.test(od.querySelector('h2').textContent)) sk0 = od.scrollTop; } REFRESH = null; CONF = null; if (UNSUB) { UNSUB(); UNSUB = null; } $('#modal').innerHTML = '<div class="modal' + (top ? ' top' : '') + (full ? ' full' : '') + '" id="mbg"><div>' + html + '</div></div>'; if (full) { var fd = $('#modal #mbg > div'), fb = [], lc; while ((lc = fd.lastElementChild) && lc.tagName === 'BUTTON' && /^(close|scgo|\w*review)$/.test(lc.dataset.act || '')) { fb.unshift(lc); fd.removeChild(lc); } if (fb.length) { var bar = document.createElement('div'); bar.className = 'fbar'; fb.forEach(function (x) { bar.appendChild(x); }); fd.appendChild(bar); } } if (sk0) { var nd = $('#modal #mbg > div'); if (nd) nd.scrollTop = sk0; } }   /* top: pop-ups with a search box stay at the top so the keyboard never covers the results */
 function liveModal(qs, build) {   /* a pop-up that stays in step with the database */
   if (!Array.isArray(qs)) qs = [qs];
   modal('<div class="empty">Loading…</div>');
@@ -4039,7 +4045,7 @@ var HGROUPS = [['Sales', '🛒', ['sale']], ['Credit and payments', '💳', ['lo
 function hgroup(e) { if ((e.type === 'adjust' || e.type === 'cageadj') && e.ho) return 'Shortages and repayments'; for (var i = 0; i < HGROUPS.length; i++) if (HGROUPS[i][2].indexOf(e.type) >= 0) return HGROUPS[i][0]; return 'Stock edits by hand'; }
 function histNoon(d) { var x = new Date(d); x.setHours(12, 0, 0, 0); return x; }
 function histToday() { return histNoon(new Date(Date.now() - bizHour() * 36e5)); }   /* History always opens on today, by the phone's own clock */
-function histReset() { CM = false; HY.cf = {}; HY.yr = false; HY.tab = 'all'; HY.per = 'day'; HY.dt = histToday(); HY.types = {}; HY.short = false; HY.wk = ''; HY.sid = ''; HY.cnt = {}; HY.sper = 'month'; HY.pper = 'month'; HY.pf = 'all'; HY.pq = ''; HY.pid = ''; HY.pl = null; HY.hm = ''; HY.pm = ''; HY.cv = 'score'; HY.sy = 0; HY.back = false; HEVS = null; }
+function histReset() { CM = false; HY.cf = {}; HY.yr = false; HY.tab = 'all'; HY.per = 'day'; HY.dt = histToday(); HY.types = {}; HY.short = false; HY.wk = ''; HY.sid = ''; HY.cnt = {}; HY.sper = 'month'; HY.pper = 'month'; HY.pf = 'owing'; HY.pq = ''; HY.pid = ''; HY.pl = null; HY.hm = ''; HY.pm = ''; HY.cv = 'score'; HY.sy = 0; HY.back = false; HEVS = null; }
 function livePage(fn, title, qs, build) {   /* a full-screen page that stays in step with the database */
   if (!Array.isArray(qs)) qs = [qs];
   histStop(); LIVEKEEP = fn; wpPage(fn, [], '<h2>' + title + '</h2><div class="empty">Loading…</div>');
@@ -4257,19 +4263,21 @@ function evSheet(id) {   /* a payment, credit or loan: who, how much, when, and 
   modal('<h2 style="margin:0 0 8px">' + title + '</h2>' + kv(e.type === 'pay' ? 'Paid' : e.type === 'loan' ? 'Lent' : 'Credit', money(e.amt)) + (e.type === 'sale' || e.type === 'cnote' ? kv('Items', e.qty + ' × ' + esc(e.name)) : '') + kv('When', hfmt(e.t)) + kv('Recorded by', esc(e.byName || 'A member')) + (e.note ? kv('Note', esc(e.note)) : '') + kv('Still owed now', bal > 0.004 ? '<span style="color:var(--exp)">' + money(bal) + '</span>' : '<span style="color:var(--ok)">Nothing ✓</span>') + '<button class="btn block" data-act="close" style="margin-top:10px">Close</button>');
 }
 var PLOG_SINCE = new Date(2026, 9, 27).getTime();   /* the permanent credit lines start the day they were switched on */
+function pAgg(id) { return (HY.pa && HY.pa[rootOf(id)]) || { took: 0, paid: 0, bills: 0, last: 0 }; }
 function peopleAll() {
   var out = [];
-  S.people.forEach(function (p) { out.push({ id: p.id, name: plabel(p), crew: p.watch || '', kind: 'p', bal: Math.max(0, balance(p.id)) }); });
-  S.guests.forEach(function (g) { if (g.mergedInto) return; out.push({ id: g.id, name: plabel(g), crew: '', kind: 'g', bal: Math.max(0, balance(g.id)) }); });
-  return out.sort(function (a, b) { return b.bal - a.bal || a.name.localeCompare(b.name); });
+  S.people.forEach(function (p) { out.push({ id: p.id, name: plabel(p), crew: p.watch || '', kind: 'p', bal: Math.max(0, balance(p.id)), ag: pAgg(p.id) }); });
+  (S.gone || []).forEach(function (p) { var ag = pAgg(p.id); if (ag.bills) out.push({ id: p.id, name: plabel(p), crew: '', kind: 'p', bal: Math.max(0, balance(p.id)), ag: ag }); });
+  S.guests.forEach(function (g) { if (g.mergedInto) return; out.push({ id: g.id, name: plabel(g), crew: '', kind: 'g', bal: Math.max(0, balance(g.id)), ag: pAgg(g.id) }); });
+  return out.sort(function (a, b) { return b.bal - a.bal || b.ag.last - a.ag.last || a.name.localeCompare(b.name); });
 }
 function peopleListHtml() {
-  var q = (HY.pq || '').trim().toLowerCase(), f = HY.pf, all = peopleAll().filter(function (x) { return (!q || x.name.toLowerCase().indexOf(q) >= 0) && (f === 'all' || (f === 'owing' && x.bal > 0) || (f === 'reg' && x.kind === 'p') || (f === 'saved' && x.kind === 'g')); });
+  var q = (HY.pq || '').trim().toLowerCase(), f = HY.pf, all = peopleAll().filter(function (x) { return (!q || x.name.toLowerCase().indexOf(q) >= 0) && (f === 'all' || (f === 'owing' && x.bal > 0) || (f === 'not' && x.bal <= 0 && x.ag.bills > 0)); });
   var hi = function (n) { var e = esc(n), i = q ? n.toLowerCase().indexOf(q) : -1; return i < 0 ? e : esc(n.slice(0, i)) + '<b style="color:var(--link)">' + esc(n.slice(i, i + q.length)) + '</b>' + esc(n.slice(i + q.length)); };
   var tot = r2(all.reduce(function (a, x) { return a + x.bal; }, 0)), nOwe = all.filter(function (x) { return x.bal > 0; }).length;
-  var note = f === 'owing' ? '<div class="muted" style="margin:2px 4px 6px;font-size:12.5px">' + nOwe + (nOwe === 1 ? ' person owes ' : ' people owe ') + '<b style="color:var(--exp)">' + money(tot) + '</b> in all</div>' : '<div class="muted" style="margin:2px 4px 6px;font-size:12.5px">Owing first, then A to Z</div>';
+  var note = f === 'owing' ? '<div class="muted" style="margin:2px 4px 6px;font-size:12.5px">' + nOwe + (nOwe === 1 ? ' person owes ' : ' people owe ') + '<b style="color:var(--exp)">' + money(tot) + '</b> in all</div>' : '<div class="muted" style="margin:2px 4px 6px;font-size:12.5px">' + (f === 'not' ? 'Paid up. Nobody drops out of here.' : 'Owing first, then the latest') + '</div>';
   if (!all.length) return note + '<div class="empty">' + (q ? 'Nobody matches “' + esc(HY.pq) + '”.' : 'Nobody here yet.') + '</div>';
-  return note + '<div class="card" style="margin:0;padding:2px 12px">' + all.map(function (x) { return '<div data-act="ppick" data-id="' + esc(x.id) + '" style="display:flex;align-items:center;gap:10px;padding:11px 4px;border-top:1px solid var(--line);cursor:pointer"><div class="grow"><b>' + hi(x.name) + '</b> ' + (x.kind === 'p' ? (x.crew ? wsw(x.crew) : '') : '<span class="muted" style="font-size:11.5px;border:1px solid var(--line);border-radius:10px;padding:0 7px">saved name</span>') + '<div class="muted" style="font-size:12.5px">' + (x.kind === 'p' ? (x.crew ? esc(x.crew) + ' shift' : 'Registered') : 'Added when taking credit') + '</div></div>' + (x.bal > 0 ? '<b style="color:var(--exp);white-space:nowrap">owes ' + money(x.bal) + '</b>' : '<span class="muted" style="font-size:12.5px">–</span>') + '<span style="color:var(--link);font-size:20px;margin-left:6px">›</span></div>'; }).join('') + '</div>';
+  return note + '<div class="card" style="margin:0;padding:2px 12px">' + all.map(function (x) { return '<div data-act="ppick" data-id="' + esc(x.id) + '" style="display:flex;align-items:center;gap:10px;padding:11px 4px;border-top:1px solid var(--line);cursor:pointer"><div class="grow"><b>' + hi(x.name) + '</b> ' + (x.kind === 'p' ? (x.crew ? wsw(x.crew) : '') : '<span class="muted" style="font-size:11.5px;border:1px solid var(--line);border-radius:10px;padding:0 7px">saved name</span>') + '<div class="muted" style="font-size:12.5px">' + (x.ag.bills ? 'Took ' + money(x.ag.took) + ' · paid ' + money(x.ag.paid) + ' · ' + x.ag.bills + (x.ag.bills === 1 ? ' bill' : ' bills') : (x.kind === 'p' ? (x.crew ? esc(x.crew) + ' shift' : 'Registered') : 'Added when taking credit')) + '</div></div>' + (x.bal > 0 ? '<b style="color:var(--exp);white-space:nowrap">owes ' + money(x.bal) + '</b>' : x.ag.bills ? '<span style="color:var(--ok);font-size:12.5px;font-weight:600;white-space:nowrap">✓ Cleared' + (x.ag.last ? ' ' + new Date(x.ag.last).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '') + '</span>' : '<span class="muted" style="font-size:12.5px">–</span>') + '<span style="color:var(--link);font-size:20px;margin-left:6px">›</span></div>'; }).join('') + '</div>';
 }
 function pRange() { return histRange(); }
 function noteGone(k) { try { var t = +localStorage.getItem('sw_note_' + k); return t && Date.now() - t < 7 * 864e5; } catch (e) { return false; } }   /* "Got it" hides a reminder for a week */
@@ -4278,7 +4286,7 @@ function histMonthHead(m) { return '<div class="mh">' + esc(histMonthName(m).toU
 function histPeopleHtml() {
   if (HY.pid) return histPersonHtml();
   var chip = function (v, t) { return '<button data-act="pf" data-v="' + v + '" class="' + (HY.pf === v ? 'on' : '') + '" style="height:30px;padding:0 12px;border-radius:15px;border:1px solid var(--line);background:' + (HY.pf === v ? 'var(--brand)' : 'var(--surface)') + ';color:' + (HY.pf === v ? '#fff' : 'var(--ink)') + ';font:inherit;font-size:12px;font-weight:600;flex:none">' + t + '</button>'; };
-  return '<div style="margin-top:12px;display:flex;align-items:center;gap:8px;background:var(--surface);border-radius:14px;box-shadow:var(--sh);padding:0 12px;height:42px"><span style="color:var(--muted)">🔍</span><input id="pp-q" value="' + esc(HY.pq) + '" placeholder="Search a name" autocomplete="off" style="border:0;background:none;height:40px;padding:0;font-size:15px"></div><div style="display:flex;gap:6px;margin:10px 0 6px;overflow-x:auto">' + chip('all', 'Everyone') + chip('owing', 'Owing') + chip('reg', 'Registered') + chip('saved', 'Saved names') + '</div><div id="pplist">' + peopleListHtml() + '</div>';
+  return '<div style="margin:12px 2px 0"><b style="font-size:16px">Credit database</b><div class="muted" style="font-size:12.5px">Everyone who took credit stays here, even after paying.</div></div><div style="margin-top:8px;display:flex;align-items:center;gap:8px;background:var(--surface);border-radius:14px;box-shadow:var(--sh);padding:0 12px;height:42px"><span style="color:var(--muted)">🔍</span><input id="pp-q" value="' + esc(HY.pq) + '" placeholder="Search a name" autocomplete="off" style="border:0;background:none;height:40px;padding:0;font-size:15px"></div><div style="display:flex;gap:6px;margin:10px 0 6px;overflow-x:auto">' + chip('owing', 'Owing') + chip('not', 'Not owing') + chip('all', 'Everyone') + '</div><div id="pplist">' + peopleListHtml() + '</div>';
 }
 function histPersonHtml() {
   var pid = HY.pid, pr = party(pid); if (!pr) { HY.pid = ''; return histPeopleHtml(); }
@@ -4304,7 +4312,8 @@ function histPersonHtml() {
 }
 function plogSub() {
   if (HEUN) { HEUN(); HEUN = null; }
-  HY.pl = null; if (!HY.pid) return;
+  HY.pl = null;
+  if (!HY.pid) { HEUN = onSnapshot(query(col('plog'), limit(4000)), function (snap) { var a = {}; snap.docs.forEach(function (d) { var x = d.data(), k = rootOf(x.person || ''); if (!k) return; var g = a[k] || (a[k] = { took: 0, paid: 0, bills: 0, last: 0 }); if (x.type === 'pay') { g.paid += +x.amt || 0; if (x.t > g.last) g.last = x.t; } else { g.took += +x.amt || 0; g.bills++; } }); for (var k in a) { a[k].took = r2(a[k].took); a[k].paid = r2(a[k].paid); } HY.pa = a; histDraw(); }, function () { HY.pa = {}; }); return; }
   HEUN = onSnapshot(query(col('plog'), where('person', '==', rootOf(HY.pid)), limit(500)), function (snap) { HY.pl = snap.docs.map(function (d) { var x = d.data(); x.id = d.id; return x; }); histDraw(); }, function () { HY.pl = []; histDraw(); });
 }
 function histEvSub() {   /* the entries of the shifts of the chosen day (a night shift keeps its entries after midnight) */
