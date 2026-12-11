@@ -334,7 +334,7 @@ function writeBatch(db) {
   }
   var f = { set: function () { return f; }, update: function () { return f; }, delete: function () { return f; }, commit: function () { return Promise.reject(VIEWERR()); } }; return f;
 }
-var APP_VERSION = '4.44', RULES_VERSION = '2.47';   /* shown in Settings; the deploy zip and the rules file carry the same numbers */
+var APP_VERSION = '4.45', RULES_VERSION = '2.48';   /* shown in Settings; the deploy zip and the rules file carry the same numbers */
 /* ---------- the workplace settings (places/{pid}/config/main); until it is read, Couva's own values are used ---------- */
 var DEFAULT_CFG = {
   shifts: [{ name: 'Black', color: '#14181C' }, { name: 'White', color: '#FFFFFF' }, { name: 'Blue', color: '#1F6FA8' }, { name: 'Red', color: '#C7361F' }],
@@ -880,10 +880,11 @@ function incomingShiftOf(sh) {   /* the next shift after this one: its name and 
   for (var k = 0; k < 30; k++) { var nm = slotShift(s2.day, s2.i); if (nm && nm !== sh.name) return { name: nm, start: ('0' + CFG.periods[s2.i].start).slice(-2) + ':00' }; s2 = slotNext(s2.day, s2.i); }
   return null;
 }
-function sameWarn() {   /* v3.90: a handover closes the shift: handing over to someone on the same shift is only right if they will record for the next one */
+function sameWarn() {   /* v3.90: a handover closes the shift. 4.45: Switch operator is recommended first */
   var sh = SH(), l = tosList(), nm = l.map(function (x) { return esc(x.name); }).join(', ');
-  shShow('<h2>Same shift</h2><p style="margin-top:0"><b>' + nm + '</b> ' + (l.length > 1 ? 'are' : 'is') + ' on the <b>' + esc(sh.name) + '</b> shift, the same as you. A handover closes ' + esc(sh.name) + '.</p><p>Will ' + (l.length > 1 ? 'they' : '<b>' + nm + '</b>') + ' keep recording for <b>' + esc(sh.name) + '</b>?</p>' +
-    '<button class="btn block" data-act="samno">No, they will record for the next shift</button><button class="btn sec block" data-act="samyes" style="margin-top:10px">Yes, they will keep recording for ' + esc(sh.name) + '</button>');
+  shShow('<h2>Same shift</h2><p style="margin-top:0"><b>' + nm + '</b> ' + (l.length > 1 ? 'are' : 'is') + ' on <b>' + esc(sh.name) + '</b>, the same shift as you. A handover closes ' + esc(sh.name) + '.</p>' +
+    '<div class="card" style="background:var(--okb);box-shadow:none;margin:0 0 12px">✓ <b>Recommended: Switch operator.</b> ' + (l.length > 1 ? 'They carry' : nm + ' carries') + ' on recording for ' + esc(sh.name) + '. ' + esc(sh.name) + ' stays open and nothing is handed over.</div>' +
+    '<button class="btn block" data-act="samsw">Switch operator</button><button class="btn sec block" data-act="samno" style="margin-top:10px">No, ' + (l.length > 1 ? 'they are' : 'they are') + ' taking the next shift</button><button class="btn sec block" data-act="samcancel" style="margin-top:10px">Cancel the handover</button>');
 }
 function samNo() {
   var sh = SH(), l = tosList(), nx = incomingShiftOf(sh), nm = l.map(function (x) { return esc(x.name); }).join(', ');
@@ -2103,7 +2104,7 @@ var AL_REVIEW = '<div class="acts"><button class="btn green" style="flex:1">Revi
 /* ---------- someone covered a shift that is not theirs on the people list, or changed their own shift: the owner / presidents are asked or told ---------- */
 var ALMV = {};
 function mvKey(t) { return String(t || '').toLowerCase().replace(/[^a-z0-9]/g, '_'); }
-function mvOpen() { return canAdmin() && !OWNERVIEW ? (S.moves || []).filter(function (m) { return m.kind === 'cover' && m.status === 'open'; }) : []; }
+function mvOpen() { return canAdmin() && !OWNERVIEW ? (S.moves || []).filter(function (m) { var p = m.personId ? person(m.personId) : null; return m.kind === 'cover' && m.status === 'open' && !(p && p.watch === m.to); }) : []; }   /* a person who moved themselves to that shift needs no answer */
 function mvSeen(id) { try { return !!localStorage.getItem('sw.mv.' + id); } catch (e) { return true; } }
 function mvInfoList() {   /* what is only for information: an answered cover, and a person who changed their own shift (not shown to the person themself) */
   if (!canAdmin() || OWNERVIEW) return [];
@@ -2114,14 +2115,50 @@ function mvMarkSeen() { var any = false; mvInfoList().forEach(function (m) { ALM
 function mvCard(m) {
   var rem = Date.now() - (m.at || 0) > 864e5;
   return alCard('👤', 'a', (rem ? 'Reminder: ' : '') + esc(m.name) + ' took over for ' + esc(m.to), 'On the people list as ' + esc(m.from || 'no shift') + '. ' + alTime(m.at) + '. Should ' + esc(m.name) + ' be on ' + esc(m.to) + '?',
-    { btn: '<div class="acts" style="flex-wrap:wrap"><button class="btn green" style="flex:1;min-width:100%" data-act="mvmove" data-id="' + esc(m.id) + '">Move to ' + esc(m.to) + '</button><button class="btn sec" style="flex:1" data-act="mvtoday" data-id="' + esc(m.id) + '">Just for today</button><button class="btn sec" style="flex:1" data-act="mvnot" data-id="' + esc(m.id) + '">Not now</button></div>' });
+    { btn: '<div class="acts" style="flex-wrap:wrap"><button class="btn green" style="flex:1;min-width:100%" data-act="mvmove" data-id="' + esc(m.id) + '">Move to ' + esc(m.to) + '</button><button class="btn sec" style="flex:1" data-act="mvtoday" data-id="' + esc(m.id) + '">Just for today</button><button class="btn sec" style="flex:1" data-act="mvnot" data-id="' + esc(m.id) + '">Not now</button><button class="btn sec" style="min-width:100%;margin-top:8px;border-color:var(--soon);color:var(--soon)" data-act="mvmistake" data-id="' + esc(m.id) + '">Handover mistake</button></div>' });
 }
 function mvInfoCard(m) {
   var by = esc(m.decidedByName || 'An admin'), at = m.decidedAt ? alTime(m.decidedAt) : alTime(m.at);
   if (m.kind === 'chg') return alCard('👤', 'b', esc(m.name) + ' changed their shift', esc(m.from || 'no shift') + ' → ' + esc(m.to) + ' · ' + alTime(m.at) + '. Changed in My info. Earlier handovers are not changed. To undo, change it in People.');
   if (m.status === 'moved') return alCard('✓', 'b', esc(m.name) + ' moved to ' + esc(m.to), 'Done by ' + by + ' · ' + at + '. Counted as ' + esc(m.to) + ' from now on. Earlier handovers are not changed.');
+  if (m.status === 'mistake') return alCard('✓', 'b', 'Handover mistake: ' + esc(m.name) + ' is not moving to ' + esc(m.to), 'Done by ' + by + ' · ' + at + '. Nobody was moved. The shift records were put back on ' + esc(m.from || 'their own shift') + '. Amounts did not change.');
   if (m.status === 'today') return alCard('✓', 'b', esc(m.name) + ' covered ' + esc(m.to) + ', just for today', 'Answered by ' + by + ' · ' + at + '. Nothing was changed.');
   return alCard('✓', 'b', esc(m.name) + ' stays on ' + esc(m.from || 'their shift'), 'Answered by ' + by + ' · ' + at + '. The next time they cover ' + esc(m.to) + ' you will be asked again.');
+}
+var MVX = null;
+function mvMistake(id) {
+  var m = (S.moves || []).filter(function (x) { return x.id === id; })[0]; if (!m || m.status !== 'open' || !fixCan()) return;
+  var to = m.from || (person(m.personId) || {}).watch || '';
+  var fail = function (why) { modal('<h2>Handover mistake</h2><p>' + esc(why) + '</p><p class="muted">Nothing was changed. You can use Settings › Fix mistakes to correct a shift by hand.</p><button class="btn block" data-act="close">Close</button>'); };
+  if (!to) return fail(m.name + ' has no shift on the people list, so there is no shift to put the records back on.');
+  modal('<h2>Handover mistake</h2><div class="empty">Looking at the records…</div>');
+  Promise.all([m.hid ? getDoc(ref('handovers/' + m.hid)) : Promise.resolve(null), fixLoad()]).then(function (rs) {
+    var h = rs[0] && rs[0].exists() ? rs[0].data() : null; FIXS = rs[1];
+    var x = h && h.shift ? FIXS.filter(function (q) { return q.prev && (q.prev.sid || q.prev.id) === h.shift.sid && q.wk === m.to; })[0] : null;
+    if (!x) x = FIXS.filter(function (q) { return q.wk === m.to && q.prev && q.prev.status === 'accepted' && q.prev.receivedBy === m.email && Math.abs((q.prev.receivedAt || 0) - (m.at || 0)) < 15 * 6e4; })[0];   /* older cards: the shift taken by that person at that time */
+    if (!x) return fail('I cannot find the shift that started from this handover as ' + m.to + '. It may already be corrected.');
+    return Promise.all([getDocs(query(col('events'), where('sid', '==', x.sid))), getDocs(query(col('handovers'), where('shift.sid', '==', x.sid)))]).then(function (rr) {
+      var evs = rr[0].docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); }), hos = rr[1].docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); });
+      return Promise.all(hos.map(function (q) { return getDoc(ref('shortages/' + q.id)).then(function (sn) { return sn.exists() ? q.id : ''; }); })).then(function (sr) {
+        FIXF = { x: x, to: to, evs: evs, hos: hos, srt: sr.filter(Boolean) }; MVX = { id: id, m: m }; mvMistakeSheet();
+      });
+    });
+  }).catch(function (e) { console.error(e); fail('Could not read the records: ' + errText(e)); });
+}
+function mvMistakeSheet() {
+  var F = FIXF, x = F.x, m = MVX.m, row = function (a, b) { return '<div class="fld"><span>' + a + '</span><b>' + b + '</b></div>'; };
+  modal('<h2>Handover mistake?</h2><p style="margin-top:0">' + esc(m.name) + ' is on <b>' + esc(F.to) + '</b>. This handover should have been a Switch operator. ' + esc(m.name) + ' is <b>not</b> moved to ' + esc(m.to) + '.</p><div class="card" style="background:var(--okb);box-shadow:none"><b>These records change from ' + esc(x.wk) + ' to ' + esc(F.to) + ':</b>' +
+    row('The shift ' + esc(m.name) + ' started', x.running ? 'running now' : '1') + row('Entries on that shift', String(F.evs.length)) + row('Handovers made from it', String(F.hos.length)) + row('Shortage records', String(F.srt.length)) + '</div>' +
+    '<div class="hnote">No amounts change. Only the shift name moves. Anything done after this on a later shift is left as it is.' + (F.srt.length ? ' <b>A shortage is on that shift, so it will count against ' + esc(F.to) + '.</b>' : '') + '</div>' +
+    '<button class="btn block" data-act="mvmistakego" style="background:var(--soon);color:#fff">Yes, correct the records</button><button class="btn sec block" data-act="close" style="margin-top:8px">Cancel</button>');
+}
+async function mvMistakeGo() {
+  var F = FIXF, X = MVX; if (!F || !X || !fixCan()) return; var m = X.m;
+  modal('<h2>Handover mistake</h2><div class="empty">Correcting… keep this screen open.</div>');
+  try {
+    await fixApply(F, function (b) { b.update(ref('shiftmoves/' + X.id), { status: 'mistake', decidedBy: EMAIL, decidedByName: myName(), decidedAt: Date.now() }); });
+    closeModal(); toast('Done. The records are back on ' + F.to + '.'); MVX = null;
+  } catch (e) { console.error(e); modal('<h2>Handover mistake</h2><p>Stopped: ' + esc(/permission/i.test((e && e.code || '') + (e && e.message || '')) ? 'the database refused it. Publish the newest rules first (firestore-rules-v' + RULES_VERSION + '.txt).' : errText(e)) + '</p><button class="btn block" data-act="close">Close</button>'); }
 }
 function mvDecide(id, st) {
   var m = (S.moves || []).filter(function (x) { return x.id === id; })[0]; if (!m || m.status !== 'open' || !canAdmin()) return;
@@ -2136,11 +2173,11 @@ function hoAccTell(h, gwk, gap, diffs, cShort, cOver, sTot, ns, hid) {   /* once
   var res = gap ? 'after a gap, recorded on ' + gwk : sTot > 0 ? 'short ' + money(sTot) : diffs.length ? 'differences noted' : 'matched';
   tellBosses('ha_' + (hid || S.state.pending), 'hoacc', { fromName: h.fromName || '', sid: h.shift && h.shift.sid || '', handoverId: (hid || S.state.pending), fromWk: h.shift && h.shift.name || '', toWk: gwk || ns.name || '', result: res, amount: sTot || 0, shiftDate: h.shift && h.shift.date || '', shiftHalf: h.shift && h.shift.half || '', sys: !!h.system });
 }
-function mvCover(GP, h) {   /* after a handover is accepted as a shift that is not mine on the people list: ask the owner / presidents once a day for each person and shift (not for covering the shift on duty) */
+function mvCover(GP, h, hid0) {   /* after a handover is accepted as a shift that is not mine on the people list: ask the owner / presidents once a day for each person and shift (not for covering the shift on duty) */
   try {
     var mp = M && M.personId ? person(M.personId) : null; if (!mp || !GP || !GP.mw || !GP.rwk || GP.rwk === GP.mw || GP.rwk === GP.cw || OWNERVIEW) return;
     var day = dkey(new Date()), id = 'cv_' + mvKey(EMAIL) + '_' + day.replace(/-/g, '') + '_' + mvKey(GP.rwk);
-    _setDoc(ref('shiftmoves/' + id), { kind: 'cover', status: 'open', read: false, email: EMAIL, name: mp.name || myName(), personId: mp.id, from: mp.watch || '', to: GP.rwk, hid: h.id || '', at: Date.now(), day: day, expireAt: EXPY() }).catch(function () {});   /* a second cover the same day is refused: that is the once a day */
+    _setDoc(ref('shiftmoves/' + id), { kind: 'cover', status: 'open', read: false, email: EMAIL, name: mp.name || myName(), personId: mp.id, from: mp.watch || '', to: GP.rwk, hid: hid0 || h.id || '', at: Date.now(), day: day, expireAt: EXPY() }).catch(function () {});   /* a second cover the same day is refused: that is the once a day */
   } catch (e) { console.error(e); }
 }
 /* ---------- My info: my own rank (typed) and shift. The name and number are locked: only an admin or the president can change them ---------- */
@@ -2254,9 +2291,17 @@ function fixSheet() {
     '<button class="btn sec block" data-act="fixhub" style="margin-top:8px">Back</button>');
 }
 async function fixGo() {
-  var F = FIXF; if (!F || !fixCan()) return; var x = F.x, t = fixTarget(), to = F.to, from = x.wk;
+  var F = FIXF; if (!F || !fixCan()) return; var x = F.x, to = F.to, from = x.wk;
   wpPage(fixHub, [], '<h2>Fix the shift</h2><div class="empty">Changing… keep this screen open.</div>');
   try {
+    var told = await fixApply(F);
+    toast(from + ' is now ' + to);
+    wpPage(fixHub, [], '<h2>Fix the shift</h2><div class="card" style="background:var(--ok-bg);border-left:2px solid var(--ok);box-shadow:none"><b style="color:var(--ok)">✓ Done</b><div style="margin-top:4px">' + esc(from) + ' is now ' + esc(to) + ' everywhere. ' + (told && told !== EMAIL ? 'The person in control has been told.' : '') + '</div></div><button class="btn block" data-act="fixhub">Back to Fix mistakes</button>');
+  } catch (e) { console.error(e); wpPage(fixHub, [], '<h2>Fix the shift</h2><div class="empty">Stopped: ' + esc(/permission/i.test((e && e.code || '') + (e && e.message || '')) ? 'the database refused it. Publish the newest rules first (firestore-rules-v' + RULES_VERSION + '.txt).' : errText(e)) + '</div><button class="btn sec block" data-act="fixhub">Back</button>'); }
+}
+async function fixApply(F, extra) {   /* the one place a shift is re-filed under another shift; returns who was told. extra(b): more writes in the same last save */
+  var x = F.x, t = fixTarget(), to = F.to, from = x.wk;
+  {
     for (var i = 0; i < F.evs.length; i += 400) { var bb = writeBatch(DB); F.evs.slice(i, i + 400).forEach(function (e) { bb.update(ref('events/' + e.id), { wk: to }); }); await bb.commit(); }
     var fixId = newId('events'), b = writeBatch(DB); DAYQ = [];
     b.set(ref('events/' + fixId), { t: Date.now(), type: 'shiftfix', item: '', items: [], name: 'Shift corrected from ' + from + ' to ' + to, qty: 0, amt: 0, sid: S.state.shift.sid, by: EMAIL, byName: myName(), expireAt: EXP(), wk: to, from: from, fsid: x.sid, fdate: t.date });
@@ -2270,10 +2315,10 @@ async function fixGo() {
     var told = x.running ? (S.state.controlEmail || '') : (x.doc && x.doc.fromEmail) || '';
     if (told && told !== EMAIL) b.set(ref('notices/fx_' + fixId), { kind: 'shiftfix', toEmail: told, read: false, at: Date.now(), wk: to, from: from, shiftDate: t.date, shiftHalf: t.half, byName: myName(), handoverId: '' });
     if (FIXREQ) b.update(ref('fixreqs/' + FIXREQ), { status: 'done', decidedBy: EMAIL, decidedByName: myName(), decidedAt: Date.now() });
+    if (extra) extra(b);
     await b.commit(); FIXREQ = '';
-    toast(from + ' is now ' + to);
-    wpPage(fixHub, [], '<h2>Fix the shift</h2><div class="card" style="background:var(--ok-bg);border-left:2px solid var(--ok);box-shadow:none"><b style="color:var(--ok)">✓ Done</b><div style="margin-top:4px">' + esc(from) + ' is now ' + esc(to) + ' everywhere. ' + (told && told !== EMAIL ? 'The person in control has been told.' : '') + '</div></div><button class="btn block" data-act="fixhub">Back to Fix mistakes</button>');
-  } catch (e) { console.error(e); wpPage(fixHub, [], '<h2>Fix the shift</h2><div class="empty">Stopped: ' + esc(/permission/i.test((e && e.code || '') + (e && e.message || '')) ? 'the database refused it. Publish the newest rules first (firestore-rules-v' + RULES_VERSION + '.txt).' : errText(e)) + '</div><button class="btn sec block" data-act="fixhub">Back</button>'); }
+    return told;
+  }
 }
 /* ---------- Ask for a fix: anyone asks, the owner / a president answers ---------- */
 var FIXQ = {};
@@ -3870,7 +3915,7 @@ var REFRESH = null;
 function refreshModal() { if (alTop()) alertsPage(true); var a = document.activeElement; if (REFRESH && !(a && /INPUT|SELECT|TEXTAREA/.test(a.tagName) && $('#modal').contains(a))) REFRESH(); }
 var LASTV = null;
 function xHead(title) { return '<div class="modal sheetx" id="cf"><div><div class="xhd"><b>' + title + '</b><button class="xx" data-act="cno" aria-label="Close">✕</button></div>'; }
-function closeModal() { REFRESH = null; CONF = null; RX = null; HOVI = -1; LASTV = null; if (UNSUB) { UNSUB(); UNSUB = null; } $('#modal').innerHTML = ''; }
+function closeModal() { RXSAMEOK = false; RXFORCE = ''; RXASK = ''; REFRESH = null; CONF = null; RX = null; HOVI = -1; LASTV = null; if (UNSUB) { UNSUB(); UNSUB = null; } $('#modal').innerHTML = ''; }
 function modal(html, top, full) { REFRESH = null; CONF = null; if (UNSUB) { UNSUB(); UNSUB = null; } $('#modal').innerHTML = '<div class="modal' + (top ? ' top' : '') + (full ? ' full' : '') + '" id="mbg"><div>' + html + '</div></div>'; if (full) { var fd = $('#modal #mbg > div'), fb = [], lc; while ((lc = fd.lastElementChild) && lc.tagName === 'BUTTON' && /^(close|scgo|\w*review)$/.test(lc.dataset.act || '')) { fb.unshift(lc); fd.removeChild(lc); } if (fb.length) { var bar = document.createElement('div'); bar.className = 'fbar'; fb.forEach(function (x) { bar.appendChild(x); }); fd.appendChild(bar); } } }   /* top: pop-ups with a search box stay at the top so the keyboard never covers the results */
 function liveModal(qs, build) {   /* a pop-up that stays in step with the database */
   if (!Array.isArray(qs)) qs = [qs];
@@ -5292,7 +5337,7 @@ function slotOfShift(sh) { var q = String(sh && sh.date || '').split('/'); retur
 function slotCmp(a, b) { return (a.day - b.day) || (a.i - b.i); }
 function rxGap(h) {   /* the shift that should have taken this handover (the first one after the giver's), the shifts the receiver may record for, and whether a shift was skipped (a gap) */
   var out = { on: false, ask: false, late: false, safe: false, opts: [] };
-  if (!h || h.same || !h.shift) return out;
+  if (!h || rxSame(h) || !h.shift) return out;
   var H = slotOfShift(h.shift); if (!H) return out;
   var mw = whoOf(EMAIL).wk || '', C = slotNow(new Date()), cw = slotShift(C.day, C.i) || '', gname = h.shift.name, s = slotNext(H.day, H.i), G = null, R = null, k;
   for (k = 0; k < 30 && !G; k++) { if (slotShift(s.day, s.i)) G = s; else s = slotNext(s.day, s.i); }
@@ -5460,7 +5505,7 @@ function showRx(keep) {
   if (keep) rxKeep(); else { RXV = null; RXSTEP = 0; RXTAB = 'fridge'; RXF = {}; RXWK = ''; RXMORE = false; }
   RX = h; var v = RXV || { cash: '', c: {}, g: {}, t: {}, x: {}, xo: false };
   var stay = keep === true && !RXFLIP; RXFLIP = false; var compact = rxHasDetail(h) && !rxOnList(h), gapTop = rxGapCard(h, compact);   /* v3.93: which shift, what is missing and the numbers come first */
-  wpPage(showRx, [true], '<h2>' + (h.locked ? '🔒 Locked handover' : h.same ? 'Handover within the shift' : 'Handover received') + '</h2>' + (h.same ? '<div class="card" style="background:var(--soon-bg);box-shadow:none"><b>Same shift</b><div style="margin-top:4px">This hand over is inside the ' + esc(h.shift.name) + ' shift, so the shift keeps going. Count what is here. Any difference is recorded against the shift, and the sales, credit and totals carry on until the shift is handed over to the next one.</div></div>' : '') + (compact ? rxCompactHead(h, RXGAP) + gapTop : (h.locked ? '<div class="card" style="background:var(--soon-bg)"><b>Fridge and cage were locked.</b> Open them and check everything below before accepting.</div>' : '') +
+  wpPage(showRx, [true], '<h2>' + (h.locked ? '🔒 Locked handover' : h.same ? 'Handover within the shift' : 'Handover received') + '</h2>' + (rxSame(h) ? '<div class="card" style="background:var(--soon-bg);box-shadow:none"><b>Same shift</b><div style="margin-top:4px">This hand over is inside the ' + esc(h.shift.name) + ' shift, so the shift keeps going. Count what is here. Any difference is recorded against the shift, and the sales, credit and totals carry on until the shift is handed over to the next one.</div></div>' : '') + (compact ? rxCompactHead(h, RXGAP) + gapTop : (h.locked ? '<div class="card" style="background:var(--soon-bg)"><b>Fridge and cage were locked.</b> Open them and check everything below before accepting.</div>' : '') +
     gapTop + (rxOnList(h) || !rxHasDetail(h) ? corrCards() + rxWarn(h) : '') + '<div class="card sum"><div><span>From</span><b>' + esc(hnl(h.fromName, h.fromEmail)) + (h.fromWatch ? '<div class="muted" style="font-weight:500">' + esc(h.fromWatch) + ' watch' + (h.fromWatch !== h.shift.name ? ' · visiting, the ' + esc(h.shift.name) + ' watch was on duty' : '') + '</div>' : '') + '</b></div><div><span>Handed over</span><b>' + new Date(h.at).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + '</b></div><div><span>To</span><b>' + (h.locked ? 'Locked (no one in particular)' : esc((h.toLabels || []).join(', '))) + '</b></div><div><span>Shift</span><b>' + esc(h.shift.name) + ' · ' + esc(h.shift.date) + ' ' + esc(HL(h.shift.half)) + '</b></div><div><span>Sales</span><b>' + money(h.sales) + '</b></div>' + (typeof h.sold === 'number' ? '<div><span>Total items sold</span><b>' + h.sold + '</b></div>' : '') + '<div><span>Cash handed over</span><b>' + money(h.cash) + '</b></div>' + (typeof h.computed === 'number' && r2(h.computed - h.cash) > 0 ? '<div><span>Cash short when counted</span><b style="color:var(--exp)">' + money(r2(h.computed - h.cash)) + '</b></div>' : '') + (typeof h.computed === 'number' && r2(h.cash - h.computed) > 0 ? '<div><span>Cash over when counted</span><b style="color:var(--soon)">' + money(r2(h.cash - h.computed)) + '</b></div>' : '') + '</div>') +
     (rxOnList(h) ? rxDetail(h) + '<button class="btn block" data-act="rxcheck">Check items</button><button class="btn sec block" data-act="close" style="margin-top:10px">Back to Count</button>' : (rxHasDetail(h) ? '<button class="btn sec sm" data-act="rxlist" style="margin-bottom:10px">‹ See what was sold again</button>' : '') + '<div class="rxbar" id="rx-bar"></div>' + rxCashCard(h, v) + rxNote() +
     rxCard(h, v, 'fridge') + rxCard(h, v, 'shelf') + rxCard(h, v, 'cage') + rxExtraCard(h, v) +
@@ -5475,10 +5520,33 @@ function showRx(keep) {
 function rxAccept() {   /* an out-of-date app must not accept a handover: the newer version records it differently (a skipped shift) */
   checkUpdate(false).then(function (newer) { if (newer) { RXOK = false; return askConfirm('Update the app first', 'A newer version of the app is ready (' + esc(UPD.ver) + '). It records handovers correctly, including when a shift was skipped. Update now, then take the handover again.', 'Update now', doUpdate); } rxAccept1(); });
 }
-var RXDIFF = false;
+var RXDIFF = false, RXSAMEOK = false, RXFORCE = '', RXASK = '';
+function rxSame(h) { return !!h && (h.same === true || (RXFORCE !== '' && RXFORCE === (S.state && S.state.pending))); }   /* a same-shift handover: from the giver, or chosen by the receiver as "Continue for <shift>" */
+function rxSameAsk(g) {
+  var nm = esc(RX.fromName || 'the giver'), mw = esc(g.mw), nx = esc(g.rwk);
+  $('#modal').insertAdjacentHTML('beforeend', '<div class="modal mid" id="ucd"><div><h2>Same shift as ' + nm + '</h2><p style="margin-top:0">' + nm + ' handed over from <b>' + mw + '</b>, and you are on <b>' + mw + '</b> too.<br><b>What are you doing?</b></p>' +
+    '<button type="button" class="rxopt on" data-act="rxsq" data-v="same"><b>Continue for ' + mw + ' · Recommended</b><span>You and ' + nm + ' are both on ' + mw + '. ' + nm + '\'s handover becomes a Switch operator: ' + mw + ' stays open and you take over recording.</span></button>' +
+    '<button type="button" class="rxopt" data-act="rxsq" data-v="next"><b>Take over for ' + nx + '</b><span>' + mw + ' is finished. You start the ' + nx + ' shift from ' + nm + '\'s count.</span></button>' +
+    '<div style="text-align:center;margin-top:10px"><a data-act="rxsq" data-v="other" style="color:var(--link);font-weight:700;cursor:pointer">Holding on for another shift</a></div></div></div>');
+}
+function rxSameAns(v) {
+  var d = $('#ucd'); if (d) d.remove(); var g = rxGap(RX), nm = esc(RX.fromName || 'the giver'), mw = esc(g.mw), nx = esc(g.rwk);
+  if (v === 'other') { RXSAMEOK = true; return rxAccept1(); }
+  if (v === 'same') return ucDialog('<h2>Continue for ' + mw + '</h2><p style="margin-top:0">' + nm + '\'s handover is <b>changed to a Switch operator</b>.</p><div class="card" style="background:var(--okb);box-shadow:none;margin:0 0 10px"><div class="fld"><span>' + mw + ' shift</span><b>stays open</b></div><div class="fld"><span>Cash and items</span><b>as ' + nm + ' counted</b></div><div class="fld"><span>Control</span><b>you now, ' + nm + ' view only</b></div></div><div class="hnote">Next you check what is here. If anything was sold since ' + nm + ' counted, update the count and check the cash. Any difference is recorded against ' + mw + '.</div>', 'Continue for ' + g.mw, 'Back', function () { var pid = S.state.pending; updateDoc(ref('handovers/' + pid), { same: true, sameBy: EMAIL }).then(function () { RXFORCE = pid; RXSAMEOK = true; showRx(true); toast('Handover within ' + g.mw + '. Count what is here, then accept.'); }).catch(function (e) { console.error(e); toast(errText(e)); }); }, null);
+  return ucDialog('<h2>Take over for ' + nx + '</h2><p style="margin-top:0">This is a normal handover. ' + mw + ' is closed and you record as <b>' + nx + '</b>.</p><div class="hnote">Next you will be asked if your shift changed to ' + nx + ', or if you are only holding on. Then you check the items.</div>', 'Take over for ' + g.rwk, 'Back', function () { RXSAMEOK = true; RXDIFF = true; RXASK = g.rwk; rxAccept1(); }, null);
+}
+function shiftChgAsk(wk) {   /* after taking over for a shift that is not mine: did my shift change, or am I only holding on? The person decides; the president is only told */
+  var mp = M && M.personId ? person(M.personId) : null; if (!mp || !mp.watch || mp.watch === wk) return;
+  ucDialog('<h2>Did your shift change to ' + esc(wk) + '?</h2><p style="margin-top:0">You took over for <b>' + esc(wk) + '</b>. The app has you on <b>' + esc(mp.watch) + '</b>.</p><div class="muted">You change it yourself. The president is only told.</div>', 'Yes, my shift is now ' + wk, 'No, I am only holding on (stay on ' + mp.watch + ')', function () {
+    var b = writeBatch(DB); b.update(ref('people/' + mp.id), { watch: wk }); shHistLine(b, mp.id, mp.name || myName(), mp.watch, wk);
+    b.set(ref('shiftmoves/ch_' + Date.now() + '_' + mvKey(EMAIL)), { kind: 'chg', status: 'done', read: false, email: EMAIL, name: mp.name || myName(), personId: mp.id, from: mp.watch || '', to: wk, at: Date.now(), day: dkey(new Date()), expireAt: EXPY() });
+    b.commit().then(function () { toast('You are now on the ' + wk + ' shift. The president has been told.'); }).catch(function (e) { console.error(e); toast(errText(e)); });
+  }, function () { toast('Holding on for ' + wk + '. You stay on ' + mp.watch + '.'); });
+}
 function rxAccept1() { try { var uns = (RX && RX.sealed || []).filter(function (x) { return !RXSEAL[x.id]; }); if (uns.length) { var sb3 = $('#rx-seals'); if (sb3) sb3.scrollIntoView({ block: 'center' }); return toast('Check each sealed item first: tick it, or say what is wrong'); }
     if (!RXOK && rxReview()) return; RXOK = false;
     var g = rxGap(RX);
+    if (!RXSAMEOK && RX && !rxSame(RX) && !RX.system && g.mw && RX.shift && RX.shift.name === g.mw && g.cw === g.mw && g.rwk && g.rwk !== g.mw) return rxSameAsk(g);   /* 4.45: a handover from someone on my own shift, and my shift is still the one on duty */
     if (!RXDIFF && g.rwk && g.rwk !== g.mw) {   /* v3.92: recording as a shift that is not mine: ask once, and say so when that shift is nearly over */
       var left = g.rwk === g.cw && g.cwEnd ? Math.ceil((g.cwEnd - Date.now()) / 60000) : 99999, near = left > 0 && left < 60;
       return ucDialog('<h2>' + (near ? esc(g.rwk) + ' ends in ' + left + ' minutes' : 'Holding on for ' + esc(g.rwk)) + '</h2>' + (near ? '<div class="hnote">' + (g.mw ? 'You are on ' + esc(g.mw) + ', not on ' + esc(g.rwk) + '.' : 'Your shift is not set.') + '</div>' : '') + '<p style="margin-top:0">' + (near ? '' : (g.mw ? 'You are on <b>' + esc(g.mw) + '</b>. ' : 'Your shift is not set. ')) + 'Everything you record until you hand over is filed as <b>' + esc(g.rwk) + '</b>. Are you sure?</p>', near ? 'Yes, record as ' + g.rwk : 'Yes, hold on for ' + g.rwk, 'Choose another shift', function () { RXDIFF = true; RXOK = true; rxAccept1(); }, null);
@@ -5491,7 +5559,7 @@ function rxAccept2() {
   var empty = rxMissing(); if (empty) { empty.scrollIntoView({ block: 'center' }); if (empty.id === 'rx-cash' || String(empty.value).trim() === '') empty.focus(); return toast('Count the cash and tick or change every item first'); }
   if (!M || !M.signature) return toast('Please sign first');
   var hd = String(h.shift.date || '').split('/'), sday = hd.length === 3 ? hd[2] + '-' + hd[1] + '-' + hd[0] : '';   /* the shortage belongs to the shift that handed over, on that shift's date */
-  var GP = rxGap(h), gap = GP.on ? GP : null, gwk = gap ? gap.gw : h.shift.name, gday = gap ? dkey(gap.G.day) : sday, gsales = 0, diffs = [], RI = {}, cashC = num($('#rx-cash').value), c0 = (gap || (GP.early && GP.R) || (GP.R && GP.rwk && GP.rwk !== GP.cw)) ? { name: GP.rwk, half: CFG.periods[GP.R.i].key, date: dstr(GP.R.day) } : currentShift(), same = h.same === true, cur = S.state.shift, expC0 = typeof h.computed === 'number' ? h.computed : h.cash,
+  var GP = rxGap(h), gap = GP.on ? GP : null, gwk = gap ? gap.gw : h.shift.name, gday = gap ? dkey(gap.G.day) : sday, gsales = 0, diffs = [], RI = {}, cashC = num($('#rx-cash').value), c0 = (gap || (GP.early && GP.R) || (GP.R && GP.rwk && GP.rwk !== GP.cw)) ? { name: GP.rwk, half: CFG.periods[GP.R.i].key, date: dstr(GP.R.day) } : currentShift(), same = rxSame(h), cur = S.state.shift, expC0 = typeof h.computed === 'number' ? h.computed : h.cash,
     ns = same ? Object.assign({}, cur, { received: r2((cur.received || 0) + cashC - expC0), counted: '', mode: 'person', tos: [] }) : newShift(c0, cashC), b = diagBatch(writeBatch(DB)); DAYQ = []; if (!same) ns.storedIn = storedTotal(); ns.prevEmail = h.fromEmail || ''; ns.prevName = h.fromName || '';   /* a same-shift handover keeps the shift: same id, the cash count difference goes into what the shift started with */
   var rcf = [];
   h.items.forEach(function (i, k) {
@@ -5533,7 +5601,7 @@ function rxAccept2() {
   b.update(ref('handovers/' + S.state.pending), Object.assign({ status: 'accepted', acceptedBy: EMAIL, acceptedAt: Date.now(), check: gap ? 'Received after a gap (the ' + gwk + ' shift never took it). Assumed correct.' + (diffs.length ? '\n' + diffs.join('\n') : '') : diffs.length ? diffs.join('\n') : 'everything matched', receivedSig: M.signature, receivedName: myName(), receivedItems: Object.assign({ _v: vnum(APP_VERSION) }, RI), receivedCash: cashC }, (h.sealed || []).length ? { sealRecv: Object.keys(RXSEAL).filter(function (k) { return k !== 'hid' && k !== '_open'; }).reduce(function (m, k) { m[k] = RXSEAL[k] === true ? { ok: true } : { ok: false, issue: RXSEAL[k].issue || '' }; return m; }, {}) } : {}));
   b.update(ref('shop/state'), { controlEmail: EMAIL, controlName: myName(), pending: '', shift: ns, openingDone: true });
   (S.corrs || []).forEach(function (cc) { if (cc.status === 'open') b.update(ref('corrections/' + cc.id), { status: 'closed' }); });   /* a handover correction nobody decided is closed, unchanged, when the next handover is taken */
-  var hidAcc = S.state.pending, sealAcc = RXSEAL; commitX(b, accFail).then(function (done) { if (!done) return; gapNotify(gapTell); mvCover(GP, h); hoAccTell(h, gwk, gap, diffs, cShort, cOver, sTot, ns, hidAcc); sealIssueTell(h, hidAcc, sealAcc); });   /* v3.96: the notices go out only once the accepting save went through */ RXSEAL = {}; if (GP.rwk && GP.rwk !== GP.mw) shCover(ns.sid); RX = null; RXSTEP = 0; sel = null; qty = 1; tab = 'sell'; closeModal(); spClose(); toast(gap ? 'Accepted after a gap, recorded for ' + gwk : diffs.length ? 'Accepted, differences noted' : 'Accepted, all matched');
+  var hidAcc = S.state.pending, sealAcc = RXSEAL, askWk = RXASK; RXASK = ''; RXFORCE = ''; RXSAMEOK = false; commitX(b, accFail).then(function (done) { if (!done) return; if (askWk) setTimeout(function () { shiftChgAsk(askWk); }, 600); gapNotify(gapTell); mvCover(GP, h, hidAcc); hoAccTell(h, gwk, gap, diffs, cShort, cOver, sTot, ns, hidAcc); sealIssueTell(h, hidAcc, sealAcc); });   /* v3.96: the notices go out only once the accepting save went through */ RXSEAL = {}; if (GP.rwk && GP.rwk !== GP.mw) shCover(ns.sid); RX = null; RXSTEP = 0; sel = null; qty = 1; tab = 'sell'; closeModal(); spClose(); toast(gap ? 'Accepted after a gap, recorded for ' + gwk : diffs.length ? 'Accepted, differences noted' : 'Accepted, all matched');
 }
 
 /* ---------- president: who are you? ---------- */
@@ -7448,6 +7516,7 @@ document.addEventListener('click', function (e) {
   else if (a === 'acreview') { if (AC && AC.kind === 'internet' && inetOn() && !inetCtl()) return; acReview(); }
   else if (a === 'ucmode') { UC.mode = b.dataset.v; UC.fund = ''; UC.found = {}; if (UC.mode === 'internet') UC.purpose = ''; ucForm(); }
   else if (a === 'ucfund') { UC.fund = id || ''; UC.found = {}; ucForm(); }
+  else if (a === 'rxsq') rxSameAns(b.dataset.v);
   else if (a === 'ucd1' || a === 'ucd2') { var dg = $('#ucd'); if (dg) dg.remove(); var df = UCD && (a === 'ucd1' ? UCD.y : UCD.n); UCD = null; if (df) df(); }
   else if (a === 'hoseal') { HOSEAL[id] = !HOSEAL[id]; render(); }
   else if (a === 'rxseal') { var o0 = RXSEAL[id]; if (o0 === true) delete RXSEAL[id]; else { RXSEAL[id] = true; RXSEAL._open = ''; } rxSealDraw(); }
@@ -7737,6 +7806,7 @@ document.addEventListener('click', function (e) {
   else if (a === 'sysask') sysAsk();
   else if (a === 'sysmine') { tab = 'handover'; render(); window.scrollTo(0, 0); }
   else if (a === 'sysgo') sysGo();
+  else if (a === 'hoask' && SH().mode === 'locked') ucDialog('<h2>Locked handover</h2><p style="margin-top:0">A handover closes <b>' + esc(SH().name) + '</b>. If a coworker on ' + esc(SH().name) + ' should carry on recording, use <b>Switch operator</b> instead. A locked handover is for leaving the shop locked up.</p>', 'Switch operator instead', 'Continue the locked handover', function () { setTimeout(swOpen, 100); }, function () { askConfirm('Hand over now?', 'You give up control. You can still look at everything, but only the next person can sell or change anything.', 'Yes, hand over', doHandover); });
   else if (a === 'hoask') askConfirm('Hand over now?', sameShiftHo(SH()) ? 'This is a hand over inside the same shift. The shift keeps going and the next person counts what is here and carries on. You become view only.' : 'You give up control. You can still look at everything, but only the next person can sell or change anything.', 'Yes, hand over', doHandover);
   else if (a === 'cancelho') cancelHandover();
   else if (a === 'shareapp') shareApp();
@@ -7785,6 +7855,8 @@ document.addEventListener('click', function (e) {
   else if (a === 'close') { if ($('#modal').innerHTML) closeModal(); else if (!$('#spage').hidden) spClose(); }
   else if (a === 'spclose') spClose();
   else if (a === 'sigsheet') sigSheet();
+  else if (a === 'mvmistake') mvMistake(id);
+  else if (a === 'mvmistakego') mvMistakeGo();
   else if (a === 'mvmove' || a === 'mvtoday' || a === 'mvnot') mvDecide(id, a === 'mvmove' ? 'moved' : a === 'mvtoday' ? 'today' : 'notnow');
   else if (a === 'myinfo') myInfoPage();
   else if (a === 'miwatch') { MI.rank = ($('#mi-rank') || {}).value || MI.rank; MI.watch = b.dataset.v; myInfoPage(true); }
