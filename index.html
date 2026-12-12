@@ -334,7 +334,7 @@ function writeBatch(db) {
   }
   var f = { set: function () { return f; }, update: function () { return f; }, delete: function () { return f; }, commit: function () { return Promise.reject(VIEWERR()); } }; return f;
 }
-var APP_VERSION = '4.46', RULES_VERSION = '2.48';   /* shown in Settings; the deploy zip and the rules file carry the same numbers */
+var APP_VERSION = '4.47', RULES_VERSION = '2.48';   /* shown in Settings; the deploy zip and the rules file carry the same numbers */
 /* ---------- the workplace settings (places/{pid}/config/main); until it is read, Couva's own values are used ---------- */
 var DEFAULT_CFG = {
   shifts: [{ name: 'Black', color: '#14181C' }, { name: 'White', color: '#FFFFFF' }, { name: 'Blue', color: '#1F6FA8' }, { name: 'Red', color: '#C7361F' }],
@@ -7370,7 +7370,7 @@ document.addEventListener('touchmove', function (e) {
 /* ---------- pull a pop-up down to close it (like Cancel); asks first if something was typed ---------- */
 (function () {
   var st = null;
-  function sheetOf(t) { var m = t.closest && t.closest('#mbg:not(.top) > div'); return m && !t.closest('#cf') ? m : null; }
+  function sheetOf(t) { var m = t.closest && t.closest('#ibg:not(.top) > div, #mbg:not(.top) > div'); return m && !t.closest('#cf') ? m : null; }
   function dirty(sh) { return Array.prototype.some.call(sh.querySelectorAll('input:not([type=hidden]):not([type=file]):not([type=button]),textarea'), function (i) { return !/-q$/.test(i.id || '') && !i.dataset.step && i.value !== i.defaultValue; }); }
   document.addEventListener('touchstart', function (e) {
     if (e.touches.length !== 1) { st = null; return; }
@@ -7397,6 +7397,11 @@ document.addEventListener('touchmove', function (e) {
     sh.classList.remove('pulling');
     if (dy > 110 || (dy > 50 && v > 0.6)) {
       if (isCf) { sh.style.transform = 'translateY(100%)'; setTimeout(function () { var c9 = $('#cf'); if (c9) c9.remove(); }, 160); }
+      else if (sh.parentNode && sh.parentNode.id === 'ibg') {   /* a pop-up on top of the Add cash page: slide only it away, the page stays */
+        var ib = sh.parentNode, gone = function () { if (ib.parentNode) ib.remove(); };
+        if (dirty(sh)) { sh.style.transform = ''; askConfirm('Discard what you typed?', 'If you close this, the changes you made will be lost.', 'Yes, discard', gone); }
+        else { sh.style.transform = 'translateY(100%)'; setTimeout(gone, 160); }
+      }
       else if (dirty(sh)) { sh.style.transform = ''; askConfirm('Discard what you typed?', 'If you close this, the changes you made will be lost.', 'Yes, discard', closeModal); }
       else { sh.style.transform = 'translateY(100%)'; setTimeout(closeModal, 160); }
     } else sh.style.transform = '';
