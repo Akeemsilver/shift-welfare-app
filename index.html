@@ -334,7 +334,7 @@ function writeBatch(db) {
   }
   var f = { set: function () { return f; }, update: function () { return f; }, delete: function () { return f; }, commit: function () { return Promise.reject(VIEWERR()); } }; return f;
 }
-var APP_VERSION = '4.47', RULES_VERSION = '2.48';   /* shown in Settings; the deploy zip and the rules file carry the same numbers */
+var APP_VERSION = '4.48', RULES_VERSION = '2.48';   /* shown in Settings; the deploy zip and the rules file carry the same numbers */
 /* ---------- the workplace settings (places/{pid}/config/main); until it is read, Couva's own values are used ---------- */
 var DEFAULT_CFG = {
   shifts: [{ name: 'Black', color: '#14181C' }, { name: 'White', color: '#FFFFFF' }, { name: 'Blue', color: '#1F6FA8' }, { name: 'Red', color: '#C7361F' }],
@@ -625,7 +625,7 @@ function sellFrom(i) { return i.shelf ? 'the shelf' : 'the fridge'; }
 /* ---------- writing to Firestore ---------- */
 function errText(e) { return e && e.code === 'view-only' ? 'View only: you are looking inside this workplace' : e && e.code === 'permission-denied' ? (e.accessHint || 'Not allowed: the database refused this change. Selling, counting and handing over need the person in control. Access, shifts and fixes do not.') : 'Could not save: ' + ((e && e.message) || e); }
 /* permanent daily totals (for Profit): every event adds its effect to the day's summary in the same save, and a cancel takes it out again */
-var DAYQ = [], DF = ['sales', 'cogs', 'items', 'spoil', 'gw', 'short', 'cshort', 'exp', 'cr', 'ln', 'pd', 'sedit', 'wo'];
+var DAYQ = [], DF = ['sales', 'cogs', 'items', 'spoil', 'gw', 'short', 'cshort', 'exp', 'cr', 'ln', 'pd', 'sedit', 'wo', 'iexp'];
 function bizHour() { var h = CFG && CFG.periods && CFG.periods[0] ? +CFG.periods[0].start : 9; return isFinite(h) ? h : 9; }   /* a working day starts when the first shift starts (09:00) and runs 24 hours */
 function bizKey(t) { return dkey(new Date(t - bizHour() * 36e5)); }   /* the working day (YYYY-MM-DD) a moment belongs to */
 var dkey = function (d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
@@ -640,7 +640,7 @@ function dayDelta(e) {
   else if (e.type === 'loan') f.ln = e.amt;
   else if (e.type === 'pay') f.pd = e.amt;
   else if (e.type === 'spoil') f.spoil = e.cogs || 0;
-  else if (e.type === 'usecash') { if (!e.adv) f.exp = e.amt; }   /* cash given to buy stock is not spending: the purchase is */
+  else if (e.type === 'usecash') { if (e.inetBill) { var ih = r2(e.amt - (e.fundTake || 0) - Object.keys(e.oweD || {}).reduce(function (q, k) { return q + (e.oweD[k] || 0); }, 0)); if (ih > 0.004) { f.exp = ih; f.iexp = ih; } else return null; } else if (!e.adv) f.exp = e.amt; }   /* an internet bill: only what came from the cash on hand counts (the stored internet money is the people's, and what the shifts still owe comes back, so neither is the welfare's expense) */   /* cash given to buy stock is not spending: the purchase is */
   else if (e.type === 'usechange') f.exp = -e.amt;   /* change that came back makes the spending smaller, on the day it came back */
   else if ((e.type === 'adjust' || e.type === 'cageadj') && e.ho && e.cogs) f.short = e.cogs;
   else if (e.type === 'buy') { if (!(e.writeoff > 0)) return null; f.wo = e.writeoff; }
@@ -1826,8 +1826,8 @@ function askConfirm(title, body, yes, fn) {
 var PF = { mode: 'day', off: 0 };
 function pfCls(c) { return 'pf1' + (c.profit < 0 ? ' neg' : ' pos'); }
 function sumDocs(docs) {
-  var t = { sales: 0, cogs: 0, items: 0, spoil: 0, gw: 0, short: 0, cshort: 0, exp: 0, cr: 0, ln: 0, pd: 0, sedit: 0, wo: 0, nc: 0 }, by = {};
-  docs.forEach(function (d) { t.nc += d.nc || 0; Object.keys(d.w || {}).forEach(function (w) { by[w] = by[w] || { sales: 0, cogs: 0, items: 0, spoil: 0, gw: 0, short: 0, cshort: 0, exp: 0, cr: 0, ln: 0, pd: 0, sedit: 0, wo: 0 }; DF.forEach(function (f) { var v = (d.w[w] && d.w[w][f]) || 0; t[f] += v; by[w][f] += v; }); }); });
+  var t = { sales: 0, cogs: 0, items: 0, spoil: 0, gw: 0, short: 0, cshort: 0, exp: 0, iexp: 0, cr: 0, ln: 0, pd: 0, sedit: 0, wo: 0, nc: 0 }, by = {};
+  docs.forEach(function (d) { t.nc += d.nc || 0; Object.keys(d.w || {}).forEach(function (w) { by[w] = by[w] || { sales: 0, cogs: 0, items: 0, spoil: 0, gw: 0, short: 0, cshort: 0, exp: 0, iexp: 0, cr: 0, ln: 0, pd: 0, sedit: 0, wo: 0 }; DF.forEach(function (f) { var v = (d.w[w] && d.w[w][f]) || 0; t[f] += v; by[w][f] += v; }); }); });
   var nm = {}; t.ncSales = 0; t.ncItems = 0;   /* sales of items that have no cost yet: their profit is not worked out (the daily totals keep each item's sales, and an item's first cost fills in its earlier sales) */
   docs.forEach(function (d) { Object.keys(d.it || {}).forEach(function (id) { var x = d.it[id], i = item(id); if (i && !(i.cost > 0) && (x.n || x.p)) { t.ncSales = r2(t.ncSales + (x.p || 0)); t.ncItems += x.n || 0; nm[id] = x.name || i.name; } }); });
   t.ncNames = Object.keys(nm).map(function (k) { return nm[k]; });
@@ -1851,7 +1851,7 @@ function breakdown(t, c, label) {
   var none = pfNone(t), part = pfPart(t);
   return '<div class="card pl"><h2>' + label + '</h2><div><span>Sales</span><b>' + money(t.sales) + '</b></div>' + (t.ncSales > 0.004 ? '<div class="sub"><span>of which items with no cost yet' + (part ? ' (not included)' : '') + '</span><span>' + money(t.ncSales) + '</span></div>' : '') + '<div><span>Cost of what was sold</span><b>' + (none ? 'No cost yet' : mn(t.cogs)) + '</b></div>' +
     '<div><b>Gross profit</b><b class="' + (none ? '' : c.gross < 0 ? 'bad' : 'good') + '">' + (none ? '—' : pm(c.gross)) + '</b></div>' +
-    '<div class="sub"><span>Spoiled / damaged</span><span>' + mn(t.spoil) + '</span></div>' + (t.gw ? '<div class="sub"><span>Goodwill (cost of what was given, not taken off the profit)</span><span>' + mn(t.gw) + '</span></div>' : '') + '<div class="sub"><span>Stock counted short at handovers</span><span>' + mn(t.short) + '</span></div><div class="sub"><span>Cash counted short at handovers</span><span>' + mn(t.cshort) + '</span></div><div class="sub"><span>Welfare expenses (cash used)</span><span>' + mn(t.exp) + '</span></div>' + (t.sedit ? '<div class="sub" style="color:var(--exp)"><span>⚠ Stock edited by hand</span><span>' + mn(t.sedit) + '</span></div>' : '') + (t.wo ? '<div class="sub"><span>Change not kept (purchases)</span><span>' + mn(t.wo) + '</span></div>' : '') + '' +
+    '<div class="sub"><span>Spoiled / damaged</span><span>' + mn(t.spoil) + '</span></div>' + (t.gw ? '<div class="sub"><span>Goodwill (cost of what was given, not taken off the profit)</span><span>' + mn(t.gw) + '</span></div>' : '') + '<div class="sub"><span>Stock counted short at handovers</span><span>' + mn(t.short) + '</span></div><div class="sub"><span>Cash counted short at handovers</span><span>' + mn(t.cshort) + '</span></div><div class="sub"><span>Welfare expenses (cash used)</span><span>' + mn(t.exp) + '</span></div>' + (t.iexp > 0.004 ? '<div class="sub" style="padding-left:28px"><span>of which Internet bill from the cash on hand</span><span>' + mn(t.iexp) + '</span></div>' : '') + (t.sedit ? '<div class="sub" style="color:var(--exp)"><span>⚠ Stock edited by hand</span><span>' + mn(t.sedit) + '</span></div>' : '') + (t.wo ? '<div class="sub"><span>Change not kept (purchases)</span><span>' + mn(t.wo) + '</span></div>' : '') + '' +
     '<div><b>' + (part ? 'Profit on items with a cost' : 'Profit after losses') + '</b><b class="big ' + (none ? '' : c.profit < 0 ? 'bad' : 'good') + '">' + (none ? '—' : pm(c.profit)) + '</b></div></div>';
 }
 function unpaidCard(t, c, scope) {
@@ -2782,6 +2782,7 @@ function ucSave(purpose) {
     ex.sbd = sbd; if (Object.keys(oweD).length) ex.oweD = oweD; oweTold = oweD;
     fundWrite(b, p.id, p.f, r2(p.add - p.take), -p.wsum, sbd, oweD, id);
   }
+  if (uc.mode === 'internet') ex.inetBill = true;
   mkEvent(b, 'usecash', null, 1, amt, ex, id);
   UC = null; closeModal(); toast(money(amt) + ' used: ' + purpose, id);
   thumbOf(uc.receipt, function (th) { if (!ex.adv) receiptWrite(b, id, { kind: 'cash', title: purpose, amount: amt, receipt: uc.receipt, noReceipt: uc.reason.trim() }, th); commit(b).then(function () { spendTell(EVC[id]); if (oweTold && Object.keys(oweTold).length) tellBosses(id + 'o', 'fundowe', { amount: r2(Object.keys(oweTold).reduce(function (a, w) { return a + oweTold[w]; }, 0)), what: Object.keys(oweTold).map(function (w) { return w + ' owes ' + money(oweTold[w]); }).join(', ') + ' to the cash on hand · ' + purpose + ' ' + money(amt) }); tell.forEach(function (x) { tellBosses(x.id, 'fundshort', { amount: Math.abs(x.d), what: p.f.name, over: x.d > 0, was: x.s.amt, found: x.s.amt + x.d, sealBy: x.s.giver || '', sealWk: x.s.forWk || '' }); }); }); });
