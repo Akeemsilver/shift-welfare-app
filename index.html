@@ -334,7 +334,7 @@ function writeBatch(db) {
   }
   var f = { set: function () { return f; }, update: function () { return f; }, delete: function () { return f; }, commit: function () { return Promise.reject(VIEWERR()); } }; return f;
 }
-var APP_VERSION = '4.49', RULES_VERSION = '2.49';   /* shown in Settings; the deploy zip and the rules file carry the same numbers */
+var APP_VERSION = '4.50', RULES_VERSION = '2.49';   /* shown in Settings; the deploy zip and the rules file carry the same numbers */
 /* ---------- the workplace settings (places/{pid}/config/main); until it is read, Couva's own values are used ---------- */
 var DEFAULT_CFG = {
   shifts: [{ name: 'Black', color: '#14181C' }, { name: 'White', color: '#FFFFFF' }, { name: 'Blue', color: '#1F6FA8' }, { name: 'Red', color: '#C7361F' }],
@@ -4051,8 +4051,8 @@ function evRow(e, cancelable) {
 }
 /* ---------- History: one full page. All = the entries of a day or a month, Shifts = the permanent shift summaries (a day, a month or a year), Charts. The Filter is in the top bar ---------- */
 var HY = { tab: 'all', per: 'day', dt: new Date(), types: {}, short: false, wk: '', sid: '', cnt: {}, sper: 'month', pper: 'month', pf: 'all', pq: '', pid: '', pl: null, hm: '', pm: '', cv: 'score', sy: 0, back: false, yr: false, cf: {} }, HUN = null, HEVS = null, HSDOCS = null, HSD = {}, HYSIG = '';
-var HGROUPS = [['Sales', '🛒', ['sale']], ['Credit and payments', '💳', ['loan', 'pay', 'cnote', 'opencredit']], ['Counts', '🧮', ['count']], ['Purchases', '🧾', ['buy', 'other']], ['Spoiled', '🗑', ['spoil', 'snote']], ['Goodwill', '🎁', ['gnote']], ['Stock moves', '🧊', ['move', 'gmove']], ['Cash used', '💵', ['usecash', 'usechange', 'advsettle']], ['Donations and events', '🎁', ['donation']], ['Savings', '🏦', ['savemove']], ['Stored cash', '💰', ['addcash', 'inetprice', 'fundshort', 'fundover', 'sealopen', 'sealout', 'absorb']], ['Shortages and repayments', '⚠️', ['cashshort', 'repay', 'offset', 'gapfix']], ['Corrections', '🛠️', ['hocorr', 'shortfix', 'shiftfix', 'dayfix']], ['Stock edits by hand', '✎', ['stockedit', 'adjust', 'cageadj', 'newitem', 'remove', 'edit', 'costfill']], ['Control changes', '🛡️', ['takeover', 'switch', 'watchchg', 'shiftrec']], ['Handovers', '🔁', ['handover']]];
-function hgroup(e) { if ((e.type === 'adjust' || e.type === 'cageadj') && e.ho) return 'Shortages and repayments'; for (var i = 0; i < HGROUPS.length; i++) if (HGROUPS[i][2].indexOf(e.type) >= 0) return HGROUPS[i][0]; return 'Stock edits by hand'; }
+var HGROUPS = [['Sales', '🛒', ['sale']], ['Credit and payments', '💳', ['loan', 'pay', 'cnote', 'opencredit']], ['Counts', '🧮', ['count']], ['Purchases', '🧾', ['buy', 'other']], ['Spoiled', '🗑', ['spoil', 'snote']], ['Goodwill', '🎁', ['gnote']], ['Stock moves', '🧊', ['move', 'gmove']], ['Cash used', '💵', ['usecash', 'usechange', 'advsettle']], ['Internet collected', '🌐', ['addcash']], ['Internet bill paid', '🧾', ['usecash']], ['Donations and events', '🎁', ['donation']], ['Savings', '🏦', ['savemove']], ['Stored cash (other)', '💰', ['addcash', 'inetprice', 'fundshort', 'fundover', 'sealopen', 'sealout', 'absorb']], ['Shortages and repayments', '⚠️', ['cashshort', 'repay', 'offset', 'gapfix']], ['Corrections', '🛠️', ['hocorr', 'shortfix', 'shiftfix', 'dayfix']], ['Stock edits by hand', '✎', ['stockedit', 'adjust', 'cageadj', 'newitem', 'remove', 'edit', 'costfill']], ['Control changes', '🛡️', ['takeover', 'switch', 'watchchg', 'shiftrec']], ['Handovers', '🔁', ['handover']]];
+function hgroup(e) { if (e.type === 'addcash' && e.fund === INTID) return 'Internet collected'; if (e.type === 'usecash' && (e.note === INTERNET || e.inetBill)) return 'Internet bill paid'; if ((e.type === 'adjust' || e.type === 'cageadj') && e.ho) return 'Shortages and repayments'; for (var i = 0; i < HGROUPS.length; i++) if (HGROUPS[i][2].indexOf(e.type) >= 0) return HGROUPS[i][0]; return 'Stock edits by hand'; }
 function histNoon(d) { var x = new Date(d); x.setHours(12, 0, 0, 0); return x; }
 function histToday() { return histNoon(new Date(Date.now() - bizHour() * 36e5)); }   /* History always opens on today, by the phone's own clock */
 function histReset() { CM = false; HY.cf = {}; HY.yr = false; HY.tab = 'all'; HY.per = 'day'; HY.dt = histToday(); HY.types = {}; HY.short = false; HY.wk = ''; HY.sid = ''; HY.cnt = {}; HY.sper = 'month'; HY.pper = 'month'; HY.pf = 'owing'; HY.pq = ''; HY.pid = ''; HY.pl = null; HY.hm = ''; HY.pm = ''; HY.cv = 'score'; HY.sy = 0; HY.back = false; HEVS = null; }
@@ -4114,7 +4114,7 @@ function histCounts() {
   if (!DB || !HY.yr || HY.tab !== 'all') return; var r = histRange(); HYCNT = {};
   var done = function () { if ($('#hfs')) $('#hfs').innerHTML = histSheetHtml(); };
   HGROUPS.forEach(function (g) {
-    var q = g[0] === 'Handovers' ? query(col('shifts'), where('at', '>=', r.a)) : query(col('events'), where('type', 'in', g[2]));
+    var q = g[0] === 'Handovers' ? query(col('shifts'), where('at', '>=', r.a)) : g[0] === 'Internet collected' ? query(col('events'), where('type', '==', 'addcash'), where('fund', '==', INTID)) : g[0] === 'Internet bill paid' ? query(col('events'), where('type', '==', 'usecash'), where('note', '==', INTERNET)) : query(col('events'), where('type', 'in', g[2]));
     getCountFromServer(q).then(function (sn) { HYCNT[g[0]] = sn.data().count; done(); }, function () { HYCNT[g[0]] = null; done(); });
   });
 }
@@ -4550,7 +4550,7 @@ function histPage() {   /* (re)start the live data for what is on show, then dra
     var u0 = onSnapshot(query(col('shifts'), orderBy('at', 'desc'), limit(400)), function (snap) { HSDOCS = snap.docs.map(function (d) { var x = d.data(); x.id = d.id; HSD[x.id] = x; return x; }); histEvSub(); histDraw(); }, function (e) { toast(errText(e)); });
     HUN = function () { u0(); if (HEUN) { HEUN(); HEUN = null; } HEKEY = null; };
   } else if (HY.tab === 'all' && HY.yr) {   /* the whole last year, only for the ticked types (a query on the type alone needs no extra index) */
-    var ts = [], wantHo = !!HY.types['Handovers']; HGROUPS.forEach(function (g) { if (HY.types[g[0]]) g[2].forEach(function (t) { if (t !== 'handover') ts.push(t); }); }); HEVS = null; histDraw();
+    var ts = [], wantHo = !!HY.types['Handovers']; HGROUPS.forEach(function (g) { if (HY.types[g[0]]) g[2].forEach(function (t) { if (t !== 'handover' && ts.indexOf(t) < 0) ts.push(t); }); }); HEVS = null; histDraw();
     if (!ts.length && !wantHo) { HEVS = []; histDraw(); return; }
     var parts = [], uns = [], hoPart = wantHo ? null : [], r2y = histRange();
     var merge = function () { if (parts.some(function (z) { return z === null; }) || hoPart === null) return; HEVS = [].concat.apply([], parts).concat(hoPart).filter(function (x) { return !x.su && x.t >= r2y.a && x.t < r2y.b; }); histDraw(); };
