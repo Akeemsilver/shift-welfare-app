@@ -334,7 +334,7 @@ function writeBatch(db) {
   }
   var f = { set: function () { return f; }, update: function () { return f; }, delete: function () { return f; }, commit: function () { return Promise.reject(VIEWERR()); } }; return f;
 }
-var APP_VERSION = '4.48', RULES_VERSION = '2.48';   /* shown in Settings; the deploy zip and the rules file carry the same numbers */
+var APP_VERSION = '4.49', RULES_VERSION = '2.49';   /* shown in Settings; the deploy zip and the rules file carry the same numbers */
 /* ---------- the workplace settings (places/{pid}/config/main); until it is read, Couva's own values are used ---------- */
 var DEFAULT_CFG = {
   shifts: [{ name: 'Black', color: '#14181C' }, { name: 'White', color: '#FFFFFF' }, { name: 'Blue', color: '#1F6FA8' }, { name: 'Red', color: '#C7361F' }],
@@ -1947,18 +1947,27 @@ function rpLeft() {   /* under Pay amount: what will still be owed */
   var el = $('#rp-left'); if (!el || !RP) return; var ow = openShortList().filter(function (x) { return x.wk === RP.wk; })[0], a = num(RP.amount);
   el.textContent = ow && a > 0 ? (a > ow.owed + 0.004 ? 'More than the ' + money(ow.owed) + ' owed' : a >= ow.owed - 0.004 ? 'Paid in full' : money(r2(ow.owed - a)) + ' will still be owed after this') : '';
 }
+function offAny() { return canApprove() && !OWNERVIEW; }   /* the owner, a president or an admin: any shift's cash over for any shift's shortage */
+function offOwnWk() { var w = OWNERVIEW ? '' : whoOf(EMAIL).wk; return WATCHES.indexOf(w) >= 0 ? w : ''; }   /* everyone else: only their own shift's cash over for their own shift's shortage */
 function payOpen(wk) {   /* one Pay pop-up for every shift that still owes: pick the shift, the amount fills in */
   var o = openShortList();
-  if (!inControl()) { if (canApprove() && !OWNERVIEW) return offsetOpen(wk); return toast('A payment goes into the cash, so the person in control records it'); }
+  if (!inControl()) { if (offAny() || offOwnWk()) return offsetOpen(wk); return toast('A payment goes into the cash, so the person in control records it'); }
   if (!o.length) return toast('No shortages owed');
   var cur = o.filter(function (x) { return x.wk === wk; })[0] || o[0];
   RP = { wk: cur.wk, amount: '', note: '', by: '' };
-  modal('<h2>💵 Pay for a shift</h2><div class="card"><label>Which shift</label>' + seg(o.map(function (x) { return [x.wk, esc(x.wk)]; }), 'rpwk', RP.wk, Math.min(o.length, 4)) + '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;padding:10px 12px;background:var(--bg);border-radius:12px"><span class="muted" style="font-size:13px;letter-spacing:.4px;text-transform:uppercase">Amount owes</span><b id="rp-owes" style="font-size:20px">' + money(cur.owed) + '</b></div><div class="f" style="margin-top:10px"><label>Pay amount</label><div style="display:flex;gap:8px"><input id="rp-amt" data-rp="amount" type="number" inputmode="decimal" min="0" step="any" value="" placeholder="0" style="flex:1"><button class="btn sec" data-act="rpfull" style="width:auto;padding:0 16px;margin:0">Full</button></div><div class="muted" id="rp-left" style="margin-top:6px;font-size:13.5px"></div></div><div class="f"><label>Paid by (the person, or someone paying for them)</label><input data-rp="by" list="rp-names" value="" placeholder="Type to search a name" autocomplete="off"><datalist id="rp-names">' + S.people.filter(function (x) { return x.name; }).map(function (x) { return '<option value="' + esc(x.name) + '" label="' + esc(x.watch || '') + '">'; }).join('') + '</datalist></div><div class="f" style="margin-bottom:0"><label>Note (optional)</label><input data-rp="note" value="" autocomplete="off"></div></div><button class="btn block" data-act="rpgo">Continue</button><button class="btn sec block" data-act="payover" data-id="' + esc(cur.wk) + '" style="margin-top:10px">Pay with another shift\'s cash over</button><button class="btn sec block" data-act="close" style="margin-top:10px">Cancel</button>');
+  modal('<h2>💵 Pay for a shift</h2><div class="card"><label>Which shift</label>' + seg(o.map(function (x) { return [x.wk, esc(x.wk)]; }), 'rpwk', RP.wk, Math.min(o.length, 4)) + '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;padding:10px 12px;background:var(--bg);border-radius:12px"><span class="muted" style="font-size:13px;letter-spacing:.4px;text-transform:uppercase">Amount owes</span><b id="rp-owes" style="font-size:20px">' + money(cur.owed) + '</b></div><div class="f" style="margin-top:10px"><label>Pay amount</label><div style="display:flex;gap:8px"><input id="rp-amt" data-rp="amount" type="number" inputmode="decimal" min="0" step="any" value="" placeholder="0" style="flex:1"><button class="btn sec" data-act="rpfull" style="width:auto;padding:0 16px;margin:0">Full</button></div><div class="muted" id="rp-left" style="margin-top:6px;font-size:13.5px"></div></div><div class="f"><label>Paid by (the person, or someone paying for them)</label><input data-rp="by" list="rp-names" value="" placeholder="Type to search a name" autocomplete="off"><datalist id="rp-names">' + S.people.filter(function (x) { return x.name; }).map(function (x) { return '<option value="' + esc(x.name) + '" label="' + esc(x.watch || '') + '">'; }).join('') + '</datalist></div><div class="f" style="margin-bottom:0"><label>Note (optional)</label><input data-rp="note" value="" autocomplete="off"></div></div><button class="btn block" data-act="rpgo">Continue</button><button class="btn sec block" data-act="payover" data-id="' + esc(cur.wk) + '" style="margin-top:10px">Pay with ' + (offAny() ? 'another shift\'s' : 'this shift\'s') + ' cash over</button><button class="btn sec block" data-act="close" style="margin-top:10px">Cancel</button>');
 }
 var OFF = null;
-function offsetOpen(wk) {   /* the owner, a president or an admin clears one shift's shortage with another shift's cash over: no cash moves */
-  if (!(canApprove() && !OWNERVIEW)) {
-    modal('<h2>Ask an admin</h2><p>Paying this shortage with another shift\'s cash over has to be done by an admin or a president. Ask one of them to make this.</p><button class="btn block" data-act="afxshort">Ask for a fix</button><button class="btn sec block" data-act="close" style="margin-top:8px">OK</button>');
+function offsetOpen(wk) {   /* the owner, a president or an admin clears any shift's shortage with any shift's cash over; a member only their own shift's with its own cash over: no cash moves */
+  if (!offAny() && offOwnWk()) {
+    var mw = offOwnWk(); if (wk && wk !== mw) return toast('Only the ' + wk + ' shift, the president or an admin can clear this');
+    var mo = openShortList().filter(function (x) { return x.wk === mw; })[0];
+    if (!mo) return toast('The ' + mw + ' shift owes nothing');
+    if (!(overOf(mw) > 0.004)) return toast('The ' + mw + ' shift has no cash over to use');
+    OFF = { to: mw, from: mw, amount: '' }; return offsetDraw();
+  }
+  if (!offAny()) {
+    modal('<h2>Ask an admin</h2><p>Paying a shortage with a shift\'s cash over has to be done by an admin, a president or the owner, unless you are on that shift. Ask one of them to make this.</p><button class="btn block" data-act="afxshort">Ask for a fix</button><button class="btn sec block" data-act="close" style="margin-top:8px">OK</button>');
     return;
   }
   var o = openShortList(), srcs = WATCHES.filter(function (w) { return overOf(w) > 0.004; });
@@ -1969,22 +1978,22 @@ function offsetOpen(wk) {   /* the owner, a president or an admin clears one shi
   offsetDraw();
 }
 function offsetDraw() {
-  var F = OFF, o = openShortList(), srcs = WATCHES.filter(function (w) { return overOf(w) > 0.004; });
+  var F = OFF, own = offAny() ? '' : offOwnWk(), o = openShortList().filter(function (x) { return !own || x.wk === own; }), srcs = WATCHES.filter(function (w) { return overOf(w) > 0.004 && (!own || w === own); });
   if (srcs.indexOf(F.from) < 0) F.from = srcs[0] || '';
   var owed = (o.filter(function (x) { return x.wk === F.to; })[0] || { owed: 0 }).owed, avail = F.from ? overOf(F.from) : 0, max = r2(Math.min(owed, avail));
   if (F.amount === '' || num(F.amount) > max) F.amount = String(max);
   var amt = num(F.amount), okAmt = amt > 0 && amt <= max + 0.004;
-  modal('<h2>Pay with cash over</h2><div class="muted" style="margin:-4px 0 8px">For the president and admins. You do not need to be in control. No cash moves.</div><div class="card"><label>Shift that owes</label>' + seg(o.map(function (x) { return [x.wk, esc(x.wk) + ' · ' + money(x.owed)]; }), 'ofto', F.to, Math.min(o.length, 4)) +
+  modal('<h2>Pay with cash over</h2><div class="muted" style="margin:-4px 0 8px">' + (own ? 'Your ' + esc(own) + ' shift can use its own cash over for its own shortage. No cash moves.' : 'For the president and admins. You do not need to be in control. No cash moves.') + '</div><div class="card"><label>Shift that owes</label>' + seg(o.map(function (x) { return [x.wk, esc(x.wk) + ' · ' + money(x.owed)]; }), 'ofto', F.to, Math.min(o.length, 4)) +
     '<label style="margin-top:12px">Pay it with the cash over of</label>' + (srcs.length ? seg(srcs.map(function (w) { return [w, esc(w) + ' · ' + money(overOf(w))]; }), 'offrom', F.from, Math.min(srcs.length, 4)) : '<div class="muted">No shift has cash over.</div>') +
     '<div class="f" style="margin-top:12px"><label>Amount <span class="muted">(up to ' + money(max) + ')</span></label><input id="of-amt" data-of="amount" type="number" inputmode="decimal" min="0" step="any" value="' + esc(F.amount) + '"></div></div>' +
     (okAmt ? '<div class="card" style="background:var(--soon-bg);border-left:2px solid var(--soon);box-shadow:none"><b>What will change</b><div style="margin-top:6px;font-size:13.5px"><div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--line)"><span>' + esc(F.to) + ' owes</span><b>' + money(owed) + ' → ' + money(r2(owed - amt)) + '</b></div><div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--line)"><span>' + esc(F.from) + ' cash over</span><b>' + money(avail) + ' → ' + money(r2(avail - amt)) + '</b></div><div class="muted" style="margin-top:6px">Nothing moves in the cash. The extra cash counted is already in the till and the missing cash is already out of it, so this only settles the books. It is written to History and each shift is told.</div></div></div>' : '') +
     '<button class="btn block" data-act="ofgo"' + (okAmt ? '' : ' disabled') + '>' + (okAmt ? 'Yes, clear ' + esc(F.to) + '\'s ' + money(amt) + ' with ' + (F.from === F.to ? 'its own' : esc(F.from) + '\'s') + ' cash over' : 'Choose an amount') + '</button><button class="btn sec block" data-act="close" style="margin-top:8px">Cancel</button>');
 }
 function offsetGo() {
-  var F = OFF; if (!F || !(canApprove() && !OWNERVIEW)) return; F.amount = ($('#of-amt') || {}).value || F.amount; var amt = num(F.amount);
+  var F = OFF; if (!F || !(offAny() || (offOwnWk() && F.to === offOwnWk() && F.from === F.to))) return; F.amount = ($('#of-amt') || {}).value || F.amount; var amt = num(F.amount);
   var o = openShortList(), owed = (o.filter(function (x) { return x.wk === F.to; })[0] || { owed: 0 }).owed, avail = overOf(F.from);
   if (!(amt > 0) || amt > owed + 0.004 || amt > avail + 0.004) return toast('That amount is not available');
-  var t = Date.now(), sid = offPick(F.to, false), oid = offPick(F.from, true);
+  var t = Date.now(), sid = offPick(F.to, false), oid = offPick(F.from, true), oid0 = newId('events');
   var save = function (withIds) {
     var b = writeBatch(DB), id = newId('events'); DAYQ = [];
     b.set(ref('events/' + id), { t: t, type: 'offset', item: '', items: [], name: 'Shortage cleared with cash over', qty: 0, amt: amt, sid: S.state.shift.sid, by: EMAIL, byName: myName(), expireAt: EXP(), wk: F.to, from: F.from });
@@ -1993,7 +2002,7 @@ function offsetGo() {
     S.members.forEach(function (m, i) { if (!m.email || m.email === EMAIL) return; var w = whoOf(m.email).wk; if (w === F.to || w === F.from) b.set(ref('notices/of_' + id + '_' + i), { kind: 'offset', toEmail: m.email, read: false, at: t, wk: w, role: w === F.to ? 'to' : 'from', to: F.to, from: F.from, amount: amt, byName: myName(), handoverId: '' }); });
     return b.commit();
   };
-  save(true).catch(function (e) { if (/permission/i.test((e && e.code || '') + (e && e.message || ''))) return save(false); throw e; }).then(function () { OFF = null; closeModal(); toast(money(amt) + ' of ' + F.to + '\'s shortage cleared'); }).catch(function (e) { console.error(e); toast(errText(e)); });
+  save(true).catch(function (e) { if (/permission/i.test((e && e.code || '') + (e && e.message || ''))) return save(false); throw e; }).then(function () { if (!offAny()) tellBosses('ofb_' + oid0, 'spend', { amount: amt, what: F.to + ' shortage cleared with its own cash over (no cash moved)', rcpt: '' }); OFF = null; closeModal(); toast(money(amt) + ' of ' + F.to + '\'s shortage cleared'); }).catch(function (e) { console.error(e); toast(errText(e)); });
 }
 function repayGo() {
   var amt = num(RP.amount); if (!RP.wk) return toast('Choose the shift'); if (amt <= 0) return toast('Enter the amount');
@@ -7558,7 +7567,7 @@ document.addEventListener('click', function (e) {
   else if (a === 'payopen') payOpen(id);
   else if (a === 'paydetail') payDetail(id);
   else if (a === 'openshort') { PF = { mode: 'short', off: 0 }; WPS = []; profitModal(); }
-  else if (a === 'payover') { closeModal(); offsetOpen(id); }
+  else if (a === 'payover') { closeModal(); offsetOpen(offAny() ? id : ''); }
   else if (a === 'ofto') { OFF.to = b.dataset.v; OFF.amount = ''; offsetDraw(); }
   else if (a === 'offrom') { OFF.from = b.dataset.v; OFF.amount = ''; offsetDraw(); }
   else if (a === 'ofgo') offsetGo();
