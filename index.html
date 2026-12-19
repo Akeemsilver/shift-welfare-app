@@ -336,7 +336,7 @@ function writeBatch(db) {
   }
   var f = { set: function () { return f; }, update: function () { return f; }, delete: function () { return f; }, commit: function () { return Promise.reject(VIEWERR()); } }; return f;
 }
-var APP_VERSION = '4.58', RULES_VERSION = '2.50';   /* shown in Settings; the deploy zip and the rules file carry the same numbers */
+var APP_VERSION = '4.59', RULES_VERSION = '2.50';   /* shown in Settings; the deploy zip and the rules file carry the same numbers */
 /* ---------- the workplace settings (places/{pid}/config/main); until it is read, Couva's own values are used ---------- */
 var DEFAULT_CFG = {
   shifts: [{ name: 'Black', color: '#14181C' }, { name: 'White', color: '#FFFFFF' }, { name: 'Blue', color: '#1F6FA8' }, { name: 'Red', color: '#C7361F' }],
@@ -759,6 +759,7 @@ function reverseEvent(b, e) {
   }
   else if (e.type === 'donation') { /* the cash simply stops counting */ }
   else if (e.type === 'usechange') { /* the cash simply stops counting; the spending is back to what it was */ }
+  else if (e.type === 'tabopen' || e.type === 'tabadd' || e.type === 'tabclose' || e.type === 'tabsign') { /* records of a tab: nothing of their own to put back */ }
   else if (e.type === 'loan') balInc(b, cid, -e.amt);
   else if (e.type === 'pay') balInc(b, cid, e.amt);
   else if (e.type === 'spoil') { if (!it) return 'That item no longer exists'; itemInc(b, it.id, { stock: e.qty }); }
@@ -3533,7 +3534,7 @@ function tbRefresh() {   /* the one button at the bottom: Done when nothing is p
 }
 function tabAdd(id) {
   var x = tabById(id); if (!x) return; TBID = id; TBQ = {};
-  modal('<h2>Add to ' + esc(x.name) + '\'s tab</h2><div class="card tabcard"><div style="display:flex;justify-content:space-between"><span class="muted" id="tb-pick">Pick how many with + then press Add to tab</span><b id="tb-tot">' + money(x.total || 0) + '</b></div></div><div class="sq"><input id="tb-q" placeholder="Search an item" autocomplete="off"></div><div class="card" id="tb-list" style="max-height:44vh;overflow:auto;padding:0 12px">' + tbList('') + '</div><button class="btn green block" id="tb-go" data-act="tabview" data-id="' + esc(id) + '">Done</button>', true);
+  modal('<h2>Add to ' + esc(x.name) + '\'s tab</h2><div class="card tabcard"><div style="display:flex;justify-content:space-between"><span class="muted" id="tb-pick">Pick how many with + then press Add to tab</span><b id="tb-tot">' + money(x.total || 0) + '</b></div></div><div class="sq"><input id="tb-q" placeholder="Search an item" autocomplete="off"></div><div class="list" id="tb-list" style="padding:0 12px">' + tbList('') + '</div><button class="btn green block" id="tb-go" data-act="tabview" data-id="' + esc(id) + '">Done</button>', true);
 }
 function tbStep(iid, d) {
   var it = item(iid); if (!it) return; var n = Math.max(0, Math.min(it.stock, (TBQ[iid] || 0) + d)); TBQ[iid] = n; var e = $('#tbq-' + iid); if (e) e.textContent = n; tbRefresh();
@@ -4193,7 +4194,7 @@ function stDet(id) {   /* a stored cash entry, a sealed cash entry, or cash used
 }
 function evRow(e, cancelable) {
   var ic, tx, sub = '', amt = '', col = 'var(--ink)', gpe = gapForEvent(e);
-  if (e.type === 'tabrow') { ic = e.ic; tx = e.tx; sub = e.sub; amt = e.amt; col = 'var(--soon)'; HEV[e.id] = e; return '<div data-act="tabhist" data-id="' + esc(e.key) + '" style="cursor:pointer"><span style="font-size:18px;width:26px;flex:none;text-align:center">' + ic + '</span><div class="grow"><b>' + esc(tx) + '</b><div class="muted">' + hhmm(e.t) + ' · ' + esc(sub) + (e.byName ? ' · recorded by ' + esc(e.byName) : '') + '</div></div><b style="color:' + col + '">' + amt + '</b></div>'; }
+  if (e.type === 'tabrow') { ic = e.ic; tx = e.tx; sub = e.sub; amt = e.amt; col = 'var(--soon)'; HEV[e.id] = e; return '<div data-act="tabhist" data-id="' + esc(e.key) + '" style="cursor:pointer"><span style="font-size:18px;width:26px;flex:none;text-align:center">' + ic + '</span><div class="grow"><b>' + esc(tx) + '</b><div class="muted">' + hhmm(e.t) + ' · ' + esc(sub) + (e.byName ? ' · recorded by ' + esc(e.byName) : '') + '</div></div><b style="color:' + col + '">' + amt + '</b>' + (CM && e.cur ? '<button class="btn red sm" data-act="tabcancel" data-id="' + esc(e.key) + '">Cancel</button>' : '') + '</div>'; }
   if (gpe) { ic = '🛒'; tx = 'Sold in the gap (' + gpe.wk + '): ' + e.name + ' × ' + Math.abs(e.qty); sub = 'nobody had taken the handover · counted by ' + (e.byName || 'the receiver'); }
   else if (e.type === 'sale') { ic = e.cr ? '💳' : '🛒'; tx = e.cr ? (e.crName || plab(e.cr)) + ' took ' + e.qty + ' × ' + e.name + ' on credit' : e.qty + ' × ' + e.name; sub = e.cr ? '' : 'Cash sale'; amt = money(e.amt); col = e.cr ? 'var(--soon)' : 'var(--ink)'; }
   else if (e.type === 'count') { ic = '🧮'; tx = 'Counted ' + e.name + ': ' + e.from + ' → ' + e.to; sub = e.qty ? e.qty + ' sold' : 'none sold'; amt = e.qty ? money(e.amt) : ''; }
@@ -4482,14 +4483,33 @@ function tabGroups(imp) {   /* History: everything about one tab in a shift is o
     if (!(e.tab && (e.type === 'tabopen' || e.type === 'tabadd' || e.type === 'tabsign' || e.type === 'tabclose' || e.type === 'pay'))) return rest.push(e);
     var k = e.tab + '~' + e.sid; if (!by[k]) { by[k] = []; order.push(k); } by[k].push(e);
   });
-  var rows = order.map(function (k) {
+  var rows = order.filter(function (k) { var x = by[k]; return !(x.some(function (e) { return e.type === 'tabclose'; }) && !x.some(function (e) { return e.type === 'tabadd' || e.type === 'tabsign' || e.type === 'pay'; })); }).map(function (k) {   /* a tab closed with nothing on it leaves no row */
     var l = by[k].slice().sort(function (a, b) { return a.t - b.t; }), f = l[0], last = l[l.length - 1], tot = 0, n = 0, st = 'Open', ic = '📂', set = null;
     l.forEach(function (e) { if (e.type === 'tabadd') { tot += e.sum || 0; n++; } if (e.type === 'tabsign' || e.type === 'pay' || e.type === 'tabclose') set = e; });
     if (set) { if (set.type === 'tabclose') st = 'Closed, nothing added'; else if (set.type === 'pay') { st = 'Paid'; ic = '💵'; tot = set.amt || tot; } else if (set.unsigned) { st = tabById(set.tab) ? '⚠ Left without signing' : 'Left without signing, now signed or paid'; ic = '⚠️'; tot = set.amt || tot; } else { st = set.sigProxy ? 'Signed for them' : 'Signed'; ic = '✍️'; tot = set.amt || tot; } }
     TABH[k] = l;
-    return { t: last.t, html: evRow({ type: 'tabrow', id: 'tabrow-' + k, key: k, t: last.t, sid: f.sid, ic: ic, tx: (f.crName || plab(f.cr)) + '\'s tab', sub: (n ? n + (n === 1 ? ' round' : ' rounds') + ' · ' : '') + st + ' · opened ' + hhmm(f.t), amt: money(tot), byName: f.byName }, false) };
+    return { t: last.t, html: evRow({ type: 'tabrow', id: 'tabrow-' + k, key: k, t: last.t, sid: f.sid, cur: f.sid === SH().sid, ic: ic, tx: (f.crName || plab(f.cr)) + '\'s tab', sub: (n ? n + (n === 1 ? ' round' : ' rounds') + ' · ' : '') + st + ' · opened ' + hhmm(f.t), amt: money(tot), byName: f.byName }, false) };
   });
   return { rest: rest, rows: rows };
+}
+function tabCancelAsk(key) {
+  var tid = String(key).split('~')[0], mine = S.log.filter(function (e) { return e.tab === tid && e.sid === SH().sid; });
+  if (!mine.length) return toast('Only a tab from this shift can be cancelled');
+  var tb = tabById(tid); if (tb && (tb.items || []).some(function (i) { return !mine.some(function (e) { return e.id === i.ev; }); })) return toast('This tab has items from an earlier shift. Ask the president.');
+  var f = mine.slice().sort(function (a, b) { return a.t - b.t; })[0], items = mine.filter(function (e) { return e.type === 'sale'; }), cnt = items.reduce(function (a, e) { return a + e.qty; }, 0), amt = items.reduce(function (a, e) { return a + e.amt; }, 0), paid = mine.filter(function (e) { return e.type === 'pay'; }).reduce(function (a, e) { return a + e.amt; }, 0);
+  askConfirm('Cancel this tab?', '<b>' + esc(f.crName || plab(f.cr)) + "'s tab</b>" + (cnt ? ' · ' + cnt + (cnt === 1 ? ' item' : ' items') + ' · ' + money(amt) : ' · nothing on it') + '<br><span class="muted">Everything on it is removed: the items go back into the count, the credit is cleared' + (paid ? ', and the ' + money(paid) + ' payment is undone' : '') + '.</span>', 'Yes, cancel the tab', function () { tabCancelGo(key); });
+}
+function tabCancelGo(key) {
+  var tid = String(key).split('~')[0], evs = S.log.filter(function (e) { return e.tab === tid && e.sid === SH().sid; }).sort(function (a, b) { return b.t - a.t; });
+  if (!evs.length) return toast('Nothing to cancel'); DAYQ = []; var b = writeBatch(DB), err = null;
+  evs.forEach(function (e) {
+    if (err) return; err = reverseEvent(b, e); if (err) return;
+    DAYQ.push({ e: cxEv(e), sign: -1 }); var rec = {}; for (var k in e) if (k !== 'id') rec[k] = e[k];
+    b.set(ref('cancelled/' + e.id), { at: Date.now(), by: EMAIL, byName: myName(), reason: 'Tab cancelled', sid: e.sid, event: rec, expireAt: EXP() }); b.delete(ref('events/' + e.id)); delete EVC[e.id]; if (PLT[e.type]) PLQ.push({ id: e.id, del: true });
+  });
+  if (err) { DAYQ = []; return toast(err); }
+  var tb = tabById(tid); if (tb) b.update(ref('tabs/' + tid), { status: 'closed', how: 'cancelled', closedAt: Date.now(), closedBy: EMAIL, closedByName: myName() });
+  commit(b); toast('Tab cancelled and removed');
 }
 function tabHistSheet(key) {
   var l = TABH[key]; if (!l || !l.length) return; var f = l[0], who = f.crName || plab(f.cr), kv = function (a, b) { return '<div class="hkv"><span>' + a + '</span><b>' + b + '</b></div>'; };
@@ -8164,6 +8184,7 @@ document.addEventListener('click', function (e) {
   else if (a === 'hosheet') hoSheet(id, b.dataset.k, b.dataset.wk);
   else if (a === 'evsheet') evSheet(id);
   else if (a === 'tabhist') tabHistSheet(id);
+  else if (a === 'tabcancel') tabCancelAsk(id);
   else if (a === 'chv') { HY.cv = b.dataset.v; histDraw(); }
   else if (a === 'caday') calDay(id);
   else if (a === 'shopen' || a === 'shopen2') histShift(id);
