@@ -334,7 +334,7 @@ function writeBatch(db) {
   }
   var f = { set: function () { return f; }, update: function () { return f; }, delete: function () { return f; }, commit: function () { return Promise.reject(VIEWERR()); } }; return f;
 }
-var APP_VERSION = '4.51', RULES_VERSION = '2.49';   /* shown in Settings; the deploy zip and the rules file carry the same numbers */
+var APP_VERSION = '4.52', RULES_VERSION = '2.49';   /* shown in Settings; the deploy zip and the rules file carry the same numbers */
 /* ---------- the workplace settings (places/{pid}/config/main); until it is read, Couva's own values are used ---------- */
 var DEFAULT_CFG = {
   shifts: [{ name: 'Black', color: '#14181C' }, { name: 'White', color: '#FFFFFF' }, { name: 'Blue', color: '#1F6FA8' }, { name: 'Red', color: '#C7361F' }],
@@ -1313,14 +1313,21 @@ function inetSlider() {
   return '<div class="card" style="padding:10px 14px"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><button class="btn sec sm" data-act="inetmo" data-v="-1" aria-label="Earlier month">‹</button><b id="inet-molab" style="font-size:16px">' + MONTHS[i] + ' ' + yr + '</b><button class="btn sec sm" data-act="inetmo" data-v="1" aria-label="Later month">›</button></div>' +
     '<input type="range" min="0" max="11" step="1" value="' + i + '" data-inetmo="1" style="width:100%;margin-top:8px"><div style="display:flex;justify-content:space-between;font-size:10.5px;color:var(--muted)">' + 'JFMAMJJASOND'.split('').map(function (m) { return '<span>' + m + '</span>'; }).join('') + '</div></div>';
 }
-function inetPaidHtml(mk) {
-  var paid = inetPaidMap(), c = inetCfg(), h = '';
+function inetPaidHtml(mk) {   /* one card per shift: the people with the whole year beside them, the chosen month highlighted */
+  var paid = inetPaidMap(), c = inetCfg(), h = '', yr = mk.slice(0, 4), mi = +mk.slice(5) - 1, hl = 'background:var(--soft)';
   WATCHES.forEach(function (w) { if (INETUI.wk && w !== INETUI.wk) return; var ps = inetPeople(w); if (!ps.length) return; var n = 0, tot = 0, due = 0;
-    var ed = INETUI.ed === w, rows = ps.map(function (p) { var st = inetSt(p, mk, paid); if (st !== 'na') due++; if (st === 'paid') { n++; tot = r2(tot + paid[p.id][mk]); }
-      var right = ed ? (st === 'paid' ? '<span class="t" style="color:var(--ok);font-weight:800">✓ paid</span>' : st === 'na' ? '<span class="away" data-act="inetnaset" data-id="' + esc(p.id) + '" data-v="0">Bring back</span>' : '<span class="away" data-act="inetnaset" data-v="1" data-id="' + esc(p.id) + '">Away?</span>') : '<span style="min-width:30px;text-align:right">' + (inetMark(st) || '<span class="muted">–</span>') + '</span>';
-      return '<div class="row" style="padding:' + (ed ? 9 : 6) + 'px 0;border-top:1px solid var(--line)"><span class="grow">' + (ed && st === 'na' ? '<span class="nab" style="display:inline-block;background:#e1ecfb;color:#1b5fa8;font-weight:800;font-size:10px;border-radius:5px;padding:1px 5px;margin-right:6px">N/A</span>' : '') + esc(plabel(p)) + '</span>' + (!ed && st === 'paid' ? '<span class="muted">' + money(paid[p.id][mk]) + '</span> ' : '') + right + '</div>'; }).join('');
-    h += '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px">' + shPill(w) + '<span class="muted grow" style="text-align:center">' + n + ' of ' + due + ' paid · ' + money(tot) + '</span><span class="away" data-act="inetedit" data-v="' + (ed ? '' : esc(w)) + '" style="' + (ed ? 'background:#1b5fa8;color:#fff' : '') + '">' + (ed ? 'Done' : '✎ Edit') + '</span></div>' + (ed ? '<div class="muted" style="margin:6px 0 2px">Tap <b>Away?</b> for someone not paying this month. They show N/A and the ✗ goes.</div>' : '') + rows + '</div>'; });
-  return (h || '<div class="card empty">No people on the shifts yet.</div>') + '<div class="card"><h2>Year at a glance · ' + mk.slice(0, 4) + '</h2>' + inetGridHtml(mk.slice(0, 4)) + '<div class="muted" style="margin-top:8px"><b style="color:var(--ok)">✓</b> paid · <b style="color:#c62828">✗</b> not paid (this month from the 5th) · <b style="color:#1b5fa8">N/A</b> away · empty: nothing marked yet</div></div>';
+    var ed = INETUI.ed === w;
+    ps.forEach(function (p) { var st = inetSt(p, mk, paid); if (st !== 'na') due++; if (st === 'paid') { n++; tot = r2(tot + paid[p.id][mk]); } });
+    var head = '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px">' + shPill(w) + '<span class="muted grow" style="text-align:center">' + n + ' of ' + due + ' paid · ' + money(tot) + '</span><span class="away" data-act="inetedit" data-v="' + (ed ? '' : esc(w)) + '" style="' + (ed ? 'background:#1b5fa8;color:#fff' : '') + '">' + (ed ? 'Done' : '✎ Edit') + '</span></div>', body;
+    if (ed) {
+      body = '<div class="muted" style="margin:6px 0 2px">Tap <b>Away?</b> for someone not paying this month. They show N/A and the ✗ goes.</div>' + ps.map(function (p) { var st = inetSt(p, mk, paid); var right = st === 'paid' ? '<span class="t" style="color:var(--ok);font-weight:800">✓ paid</span>' : st === 'na' ? '<span class="away" data-act="inetnaset" data-id="' + esc(p.id) + '" data-v="0">Bring back</span>' : '<span class="away" data-act="inetnaset" data-v="1" data-id="' + esc(p.id) + '">Away?</span>';
+        return '<div class="row" style="padding:9px 0;border-top:1px solid var(--line)"><span class="grow">' + (st === 'na' ? '<span class="nab" style="display:inline-block;background:#e1ecfb;color:#1b5fa8;font-weight:800;font-size:10px;border-radius:5px;padding:1px 5px;margin-right:6px">N/A</span>' : '') + esc(plabel(p)) + '</span>' + right + '</div>'; }).join('');
+    } else {
+      body = '<table style="border-collapse:collapse;width:100%;table-layout:fixed"><tr><th style="width:104px"></th>' + 'JFMAMJJASOND'.split('').map(function (m, i) { return '<th style="font-size:10.5px;padding:3px 0;color:' + (i === mi ? 'var(--ink)' : 'var(--muted)') + ';' + (i === mi ? hl + ';border-radius:6px 6px 0 0' : '') + '">' + m + '</th>'; }).join('') + '</tr>' +
+        ps.map(function (p) { return '<tr><td style="text-align:left;font-size:15px;padding:7px 4px 7px 0;border-top:1px solid var(--line);overflow:hidden;white-space:nowrap;text-overflow:ellipsis">' + esc(plabel(p)) + '</td>' + MONTHS.map(function (nm, i) { var ym = yr + '-' + ('0' + (i + 1)).slice(-2); return '<td style="text-align:center;border-top:1px solid var(--line);' + (i === mi ? hl : '') + '">' + inetMark(inetSt(p, ym, paid)) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table>';
+    }
+    h += '<div class="card">' + head + body + '</div>'; });
+  return (h ? '<div class="muted" style="margin:-4px 4px 8px">' + MONTHS[mi] + ' is highlighted. The rest of ' + yr + ' is beside it.</div>' : '') + (h || '<div class="card empty">No people on the shifts yet.</div>') + '<div class="muted" style="margin:2px 4px 8px"><b style="color:var(--ok)">✓</b> paid · <b style="color:#c62828">✗</b> not paid (this month from the 5th) · <b style="color:#1b5fa8">N/A</b> away · empty: nothing marked yet</div>';
 }
 function inetOwesHtml(mk) {
   var c = inetCfg(); if (!c.owe) return '<div class="card"><b>Owing is switched off.</b><div class="muted">The president can switch it on in Settings › Internet collection. Until then a missed month only shows as a red ✗.</div></div>';
