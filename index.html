@@ -336,7 +336,7 @@ function writeBatch(db) {
   }
   var f = { set: function () { return f; }, update: function () { return f; }, delete: function () { return f; }, commit: function () { return Promise.reject(VIEWERR()); } }; return f;
 }
-var APP_VERSION = '4.54', RULES_VERSION = '2.50';   /* shown in Settings; the deploy zip and the rules file carry the same numbers */
+var APP_VERSION = '4.55', RULES_VERSION = '2.50';   /* shown in Settings; the deploy zip and the rules file carry the same numbers */
 /* ---------- the workplace settings (places/{pid}/config/main); until it is read, Couva's own values are used ---------- */
 var DEFAULT_CFG = {
   shifts: [{ name: 'Black', color: '#14181C' }, { name: 'White', color: '#FFFFFF' }, { name: 'Blue', color: '#1F6FA8' }, { name: 'Red', color: '#C7361F' }],
@@ -1103,7 +1103,7 @@ document.addEventListener('contextmenu', function (e) { if (e.target && e.target
 var CN = { to: null, q: 0, mv: 0 };
 function cnum(id) {   /* what has been counted / noted for one item this shift */
   var r = { sold: 0, cr: 0, sp: 0, gw: 0, counted: false };
-  S.log.forEach(function (e) { if (e.item !== id) return; if (e.type === 'count') { r.sold += e.qty; r.counted = true; } else if (e.type === 'sale') r.sold += e.qty; else if (e.type === 'cnote') r.cr += e.qty; else if (e.type === 'snote') r.sp += e.qty; else if (e.type === 'gnote') r.gw += e.qty; });
+  S.log.forEach(function (e) { if (e.item !== id) return; if (e.type === 'count') { r.sold += e.qty; r.counted = true; } else if (e.type === 'sale') { r.sold += e.qty; if (e.cr) r.cr += e.qty; } else if (e.type === 'cnote') r.cr += e.qty; else if (e.type === 'snote') r.sp += e.qty; else if (e.type === 'gnote') r.gw += e.qty; });
   return r;
 }
 /* an item with nothing left (fridge and cage both 0) leaves the Count page, unless it was sold, counted or noted this shift; it stays at the bottom of Stock */
@@ -1709,10 +1709,14 @@ function countMove() {
     CN.to = null; CN.mv = 0; toast(uLab(mv, n) + ' added to ' + sellFrom(mv), mid);
   });
 }
-function creditNote(pid, sg) {
+function creditNote(pid, sg) {   /* credit from the Count page: the items leave the count now, once. If the fridge was already counted lower, the credit only explains what the count already took off */
   var it = item(sel); if (!it) return closeModal(); var q = CN.q; if (q < 1) return toast('Set how many items first');
-  var b = writeBatch(DB), id = newEv(); ngBatch(b);
-  mkEvent(b, 'cnote', it, q, it.price * q, Object.assign({ cogs: r2((it.cost || 0) * q), cr: pid, person: pid, cid: rootOf(pid), crName: PK.ng ? PK.ng.name : plab(pid) }, sg || {})); balInc(b, rootOf(pid), it.price * q); commit(b);
+  var c = cnum(it.id), unexp = c.counted ? Math.max(0, c.sold - c.cr - c.sp - c.gw) : 0, nq = Math.min(q, unexp), sq = q - nq;
+  if (sq > 0 && it.stock < sq) { closeModal(); return toast('Not enough in stock'); }
+  var b = writeBatch(DB), id = newEv(), who = { cr: pid, person: pid, cid: rootOf(pid), crName: PK.ng ? PK.ng.name : plab(pid) }; ngBatch(b);
+  if (sq > 0) { itemInc(b, it.id, { stock: -sq }); mkEvent(b, 'sale', it, sq, it.price * sq, Object.assign({ cogs: r2((it.cost || 0) * sq), nc: it.cost ? 0 : 1 }, who, sg || {})); }
+  if (nq > 0) mkEvent(b, 'cnote', it, nq, it.price * nq, Object.assign({ cogs: r2((it.cost || 0) * nq) }, who, sg || {}), sq > 0 ? newId('events') : undefined);
+  balInc(b, rootOf(pid), it.price * q); commit(b);
   var msg = q + ' × ' + it.name + ' put on credit to ' + (PK.ng ? PK.ng.name : plab(pid)); CN.q = 0; CN.to = null; closeModal(); toast(msg, id);
 }
 function spoilNote() {
@@ -3482,18 +3486,19 @@ function creditList(q) {
   }).join('') + '</div>' : '<div class="empty">' + (q ? 'No match.' : 'Nobody owes anything.') + '</div>';
 }
 /* ---------- open tabs: someone keeps taking things, it keeps adding to one tab, and it is closed at the end ---------- */
-function openTabs() { return (S.tabs || []).filter(function (x) { return x.status === 'open'; }).sort(function (a, b) { return a.openedAt - b.openedAt; }); }
+function openTabs() { return (S.tabs || []).filter(function (x) { return x.status === 'open' && !(x.noSign && balance(x.pid) <= 0); }).sort(function (a, b) { return a.openedAt - b.openedAt; }); }
 function tabsCard() {
   var l = openTabs(); if (!l.length) return '';
   var tot = r2(l.reduce(function (a, x) { return a + (x.total || 0); }, 0));
   return '<div class="card tabcard"><div class="tabhd">Open tabs · ' + l.length + ' · ' + money(tot) + '</div>' + l.map(function (x) {
     var n = (x.items || []).length;
-    return '<div class="tabrow" data-act="tabview" data-id="' + esc(x.id) + '"><div class="grow"><b>' + esc(x.name) + '</b> ' + (x.wk ? shPill(x.wk) : '') + '<div class="muted">' + n + (n === 1 ? ' item' : ' items') + ' · since ' + hhmm(x.openedAt) + '</div></div><div style="text-align:right"><b>' + money(x.total || 0) + '</b><div class="muted">Tap to open ›</div></div></div>';
+    return '<div class="tabrow" data-act="tabview" data-id="' + esc(x.id) + '"><div class="grow"><b>' + esc(x.name) + '</b> ' + (x.wk ? shPill(x.wk) : '') + '<div class="muted">' + n + (n === 1 ? ' item' : ' items') + ' · since ' + hhmm(x.openedAt) + (x.noSign ? ' · <b style="color:var(--exp)">⚠ not signed</b>' : '') + '</div></div><div style="text-align:right"><b>' + money(x.total || 0) + '</b><div class="muted">Tap to open ›</div></div></div>';
   }).join('') + '</div>';
 }
+function tabsSnap() { return openTabs().map(function (x) { return { name: x.name, wk: x.wk || '', n: (x.items || []).length, total: r2(x.total || 0), since: x.openedAt || 0, noSign: !!x.noSign, why: x.noSignReason || '' }; }); }
 function tabById(id) { return openTabs().filter(function (t) { return t.id === id; })[0]; }
 function tabStart(pid) {
-  var cid = rootOf(pid), ex = openTabs().filter(function (x) { return x.cid === cid; })[0];
+  var cid = rootOf(pid), ex = openTabs().filter(function (x) { return x.cid === cid && !x.noSign; })[0];
   if (ex) { closeModal(); return tabView(ex.id); }
   var p = PK.ng ? null : party(pid), nm = PK.ng ? PK.ng.name : plab(pid), b = writeBatch(DB), id = 'tb' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); newEv();
   ngBatch(b); b.set(ref('tabs/' + id), { pid: pid, cid: cid, name: nm, wk: PK.ng ? (PK.ng.watch || '') : (p && p.watch) || '', items: [], total: 0, status: 'open', openedAt: Date.now(), openedBy: EMAIL, openedByName: myName(), by: EMAIL, exp: EXP() });
@@ -3504,22 +3509,35 @@ function tabView(id) {
   var x = tabById(id); if (!x) return;
   var inLog = {}; S.log.forEach(function (e) { inLog[e.id] = 1; });
   var rows = (x.items || []).map(function (it, i) { return '<div class="tabrow" style="cursor:default"><div class="grow">' + it.qty + ' × ' + esc(it.name) + '<div class="muted">' + hhmm(it.t) + ' · ' + esc(it.byName || '') + '</div></div><b>' + money(it.amt) + '</b>' + (inControl() ? '<span class="tabx" data-act="tabrm" data-id="' + esc(id) + '" data-v="' + i + '">✕</span>' : '') + '</div>'; }).join('') || '<div class="muted" style="padding:10px 0">Nothing on this tab yet.</div>';
-  modal('<h2>Tab · ' + esc(x.name) + '</h2><div class="card tabcard"><div style="display:flex;justify-content:space-between;align-items:center"><span class="muted">Opened ' + hhmm(x.openedAt) + ' · not signed yet</span><b style="font-size:20px">' + money(x.total || 0) + '</b></div></div><div class="card">' + rows + '</div>' +
-    (inControl() ? '<button class="btn sec block" data-act="tabadd" data-id="' + esc(id) + '">➕ Add item to this tab</button><button class="btn green block" data-act="tabsettle" data-id="' + esc(id) + '"' + ((x.items || []).length ? '' : ' disabled') + ' style="margin-top:10px">Settle up · ' + money(x.total || 0) + '</button>' : '<div class="muted">View only: the person in control adds to the tab and settles it.</div>') + '<button class="btn sec block" data-act="close" style="margin-top:10px">Back</button>');
+  modal('<h2>Tab · ' + esc(x.name) + '</h2><div class="card tabcard"><div style="display:flex;justify-content:space-between;align-items:center"><span class="muted">Opened ' + hhmm(x.openedAt) + ' · ' + (x.noSign ? 'left without signing' : 'not signed yet') + '</span><b style="font-size:20px">' + money(x.total || 0) + '</b></div></div><div class="card">' + rows + '</div>' +
+    (x.noSign ? '<div class="sysnote"><b>⚠ Left without signing</b><br><span class="muted">' + esc(x.noSignReason || '') + ' · ' + esc(x.noSignByName || '') + ' · ' + hhmm(x.noSignAt) + '</span></div>' + (inControl() ? '<button class="btn green block" data-act="tabsignnow" data-id="' + esc(id) + '">✍️ Sign now · ' + money(x.total || 0) + '</button><button class="btn sec block" data-act="tabpaynow" data-id="' + esc(id) + '" style="margin-top:10px">💵 Paid · ' + money(x.total || 0) + '</button>' : '') : inControl() ? '<button class="btn sec block" data-act="tabadd" data-id="' + esc(id) + '">➕ Add item to this tab</button><button class="btn green block" data-act="tabsettle" data-id="' + esc(id) + '"' + ((x.items || []).length ? '' : ' disabled') + ' style="margin-top:10px">Settle up · ' + money(x.total || 0) + '</button>' : '<div class="muted">View only: the person in control adds to the tab and settles it.</div>') + '<button class="btn sec block" data-act="close" style="margin-top:10px">Back</button>');
+}
+var TBQ = {}, TBID = '';
+function tbList(q) {
+  var t = String(q || '').trim().toLowerCase(), x = tabById(TBID);
+  var its = S.items.filter(function (i) { return !i.removed && i.price > 0 && (!t || String(i.name).toLowerCase().indexOf(t) >= 0); }).sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); });
+  return its.length ? its.map(function (i) {
+    var n = Math.max(0, Math.min(i.stock, TBQ[i.id] || 0)), out = i.stock < 1;
+    return '<div class="tabrow" style="cursor:default" id="tbr-' + esc(i.id) + '"><div class="grow"><b>' + esc(i.name) + '</b><div class="muted"><span id="tbs-' + esc(i.id) + '">' + i.stock + '</span> in stock · ' + money(i.price) + '</div></div>' +
+      (out ? '<span class="muted">Out of stock</span>' : '<div class="row" style="gap:6px;align-items:center;flex-wrap:nowrap"><button class="btn sec sm" data-act="tbstep" data-v="' + esc(i.id) + '" data-d="-1" style="min-width:38px">−</button><b id="tbq-' + esc(i.id) + '" style="min-width:22px;text-align:center;font-size:15px">' + n + '</b><button class="btn sec sm" data-act="tbstep" data-v="' + esc(i.id) + '" data-d="1" style="min-width:38px">+</button><button class="btn green sm" id="tba-' + esc(i.id) + '" style="' + (n ? '' : 'opacity:.4') + '" data-act="tabitem" data-id="' + esc(TBID) + '" data-v="' + esc(i.id) + '">Add</button></div>') + '</div>';
+  }).join('') : '<div class="empty">No match.</div>';
 }
 function tabAdd(id) {
-  var x = tabById(id); if (!x) return;
-  var its = S.items.filter(function (i) { return !i.removed && i.price > 0; }).sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); });
-  modal('<h2>Add to ' + esc(x.name) + '\'s tab</h2><div class="card tabcard"><div style="display:flex;justify-content:space-between"><span class="muted">Tap an item to add one</span><b>' + money(x.total || 0) + '</b></div></div><div class="card" style="max-height:48vh;overflow:auto;padding:0 12px">' + its.map(function (i) {
-    return '<div class="tabrow" data-act="tabitem" data-id="' + esc(id) + '" data-v="' + esc(i.id) + '"><div class="grow"><b>' + esc(i.name) + '</b><div class="muted">' + i.stock + ' in stock</div></div><b>' + money(i.price) + '</b></div>'; }).join('') + '</div><button class="btn green block" data-act="tabview" data-id="' + esc(id) + '">Done</button>');
+  var x = tabById(id); if (!x) return; TBID = id; TBQ = {};
+  modal('<h2>Add to ' + esc(x.name) + '\'s tab</h2><div class="card tabcard"><div style="display:flex;justify-content:space-between"><span class="muted" id="tb-last">Type an item, pick how many, press Add</span><b id="tb-tot">' + money(x.total || 0) + '</b></div></div><div class="sq"><input id="tb-q" placeholder="Search an item" autocomplete="off"></div><div class="card" id="tb-list" style="max-height:44vh;overflow:auto;padding:0 12px">' + tbList('') + '</div><button class="btn green block" data-act="tabview" data-id="' + esc(id) + '">Done</button>', true);
+}
+function tbStep(iid, d) {
+  var it = item(iid); if (!it) return; var n = Math.max(0, Math.min(it.stock, (TBQ[iid] || 0) + d)); TBQ[iid] = n; var e = $('#tbq-' + iid); if (e) e.textContent = n; var ab = $('#tba-' + iid); if (ab) ab.style.opacity = n ? '' : '.4';
 }
 function tabAddItem(id, iid) {
-  var x = tabById(id), it = item(iid); if (!x || !it) return; if (it.stock < 1) return toast('Not enough in stock');
-  var b = writeBatch(DB), eid = newEv(); itemInc(b, it.id, { stock: -1 });
-  mkEvent(b, 'sale', it, 1, it.price, { cogs: r2(it.cost || 0), nc: it.cost ? 0 : 1, cr: x.pid, person: x.pid, cid: x.cid, crName: x.name, tab: id }); balInc(b, x.cid, it.price);
-  b.update(ref('tabs/' + id), { items: (x.items || []).concat([{ name: it.name, qty: 1, amt: it.price, t: Date.now(), by: EMAIL, byName: myName(), ev: eid }]), total: r2((x.total || 0) + it.price) });
-  commit(b); toast('1 × ' + it.name + ' added to ' + x.name + '\'s tab');
-  x.items = (x.items || []).concat([{ name: it.name, qty: 1, amt: it.price, t: Date.now(), ev: eid }]); x.total = r2((x.total || 0) + it.price); setTimeout(function () { if ($('#modal') && /Add to/.test($('#modal').innerText)) tabAdd(id); }, 250);
+  var x = tabById(id), it = item(iid); if (!x || !it) return; var n = TBQ[iid] || 0; if (n < 1) return toast('Tap + to pick how many first'); if (it.stock < n) return toast('Not enough in stock');
+  var amt = r2(it.price * n), b = writeBatch(DB), eid = newEv(); itemInc(b, it.id, { stock: -n });
+  mkEvent(b, 'sale', it, n, amt, { cogs: r2((it.cost || 0) * n), nc: it.cost ? 0 : 1, cr: x.pid, person: x.pid, cid: x.cid, crName: x.name, tab: id }); balInc(b, x.cid, amt);
+  var rec = { name: it.name, qty: n, amt: amt, t: Date.now(), by: EMAIL, byName: myName(), ev: eid };
+  b.update(ref('tabs/' + id), { items: (x.items || []).concat([rec]), total: r2((x.total || 0) + amt) });
+  commit(b); x.items = (x.items || []).concat([rec]); x.total = r2((x.total || 0) + amt); TBQ[iid] = 0;
+  var t = $('#tb-tot'), l = $('#tb-last'), q = $('#tbq-' + iid), sk = $('#tbs-' + iid); if (t) t.textContent = money(x.total); if (l) l.textContent = '✓ ' + n + ' × ' + it.name + ' added'; if (q) q.textContent = 0; var ab = $('#tba-' + iid); if (ab) ab.style.opacity = '.4'; if (sk) sk.textContent = Math.max(0, it.stock - n);
+  toast(n + ' × ' + it.name + ' added to ' + x.name + '\'s tab');
 }
 function tabRemove(id, i) {
   var x = tabById(id); if (!x) return; var it = (x.items || [])[i]; if (!it) return;
@@ -3535,14 +3553,26 @@ function tabSettle(id, how) {   /* the tab is ending: paid now (no signature) or
   modal('<h2>Settle up · ' + esc(x.name) + '</h2><p class="muted" style="margin-top:0">' + esc(x.name) + ' has <b>' + money(x.total || 0) + '</b> on this tab (' + (x.items || []).length + ' items). How is it settled?</p>' +
     opt('pay', '💵 Pays now · ' + money(x.total || 0), 'The cash goes into the cash on hand. <b>No signature needed.</b>') +
     opt('credit', '✍️ Put on credit · ' + money(x.total || 0), esc(x.name) + ' signs once, on the full screen, for everything on the tab. It stays on what they owe.') +
+    opt('left', '🚶 Left without signing', 'Still owed. It is marked <b>not signed</b> everywhere until they sign or pay.') +
     '<button class="btn green block" data-act="tabgo" data-id="' + esc(id) + '" style="margin-top:12px">Continue</button><button class="btn sec block" data-act="tabview" data-id="' + esc(id) + '" style="margin-top:10px">Go back</button>');
 }
 function tabList(x) { return (x.items || []).map(function (i) { return i.qty + ' × ' + i.name; }).join(', '); }
 function tabGo(id) {
   var x = tabById(id); if (!x) return;
   if (TABHOW === 'pay') return askConfirm('Paid now?', '<b>' + esc(x.name) + '</b> pays <b>' + money(x.total || 0) + '</b> in cash<br><span class="muted">' + esc(tabList(x)) + '</span><br><br><b style="color:var(--ok)">No signature needed.</b> It is paid, so the tab is closed and the credit is cleared.<br><span class="muted">Cash on hand: ' + money(totals().cash) + ' → <b>' + money(r2(totals().cash + (x.total || 0))) + '</b>.</span>', 'Yes, tab paid ' + money(x.total || 0), function () { tabPay(id); });
+  if (TABHOW === 'left') return tabLeftAsk(id);
   signConfirm({ pid: x.pid, ng: null, nm: x.name, title: 'Put the tab on credit?', what: 'took ' + tabList(x) + ' on credit · ' + money(x.total || 0),
     body: '<b>' + esc(x.name) + '</b> · ' + money(x.total || 0) + '<div class="muted">' + esc(tabList(x)) + '</div>', done: function (sg) { tabCredit(id, sg); } });
+}
+function tabLeftAsk(id) {
+  var x = tabById(id); if (!x) return;
+  modal('<h2>Left without signing</h2><p class="muted" style="margin-top:0"><b>' + esc(x.name) + '</b> still owes <b>' + money(x.total || 0) + '</b>. It stays on what they owe and is marked <b>not signed</b> until they sign or pay.</p><div class="card"><label>Why? (required)</label><input id="tl-reason" placeholder="e.g. left, phone off" autocomplete="off"></div><button class="btn amber block" data-act="tableft" data-id="' + esc(id) + '">Record as owed, not signed</button><button class="btn sec block" data-act="tabview" data-id="' + esc(id) + '" style="margin-top:10px">Go back</button>');
+}
+function tabLeft(id, why) {
+  var x = tabById(id); if (!x) return; if (!why) return toast('Write why first'); var b = writeBatch(DB), eid = newEv();
+  mkEvent(b, 'tabsign', null, 1, x.total || 0, { name: 'Tab left unsigned', cr: x.pid, person: x.pid, cid: x.cid, crName: x.name, tab: id, items: tabList(x), unsigned: true, reason: why });
+  b.update(ref('tabs/' + id), { noSign: true, noSignReason: why, noSignAt: Date.now(), noSignBy: EMAIL, noSignByName: myName() }); commit(b);
+  closeModal(); toast(x.name + '\'s tab is owed, not signed', eid);
 }
 function tabPay(id) {
   var x = tabById(id); if (!x) return; var b = writeBatch(DB), eid = newEv();
@@ -3552,7 +3582,7 @@ function tabPay(id) {
 }
 function tabCredit(id, sg) {
   var x = tabById(id); if (!x) return; var b = writeBatch(DB), eid = newEv();
-  mkEvent(b, 'tabsign', null, 1, x.total || 0, Object.assign({ name: 'Tab signed', cr: x.pid, person: x.pid, cid: x.cid, crName: x.name, tab: id, items: tabList(x) }, sg));
+  mkEvent(b, 'tabsign', null, 1, x.total || 0, Object.assign({ name: 'Tab signed', late: x.noSign ? true : undefined, cr: x.pid, person: x.pid, cid: x.cid, crName: x.name, tab: id, items: tabList(x) }, sg));
   b.update(ref('tabs/' + id), Object.assign({ status: 'closed', how: 'credit', closedAt: Date.now(), closedBy: EMAIL, closedByName: myName() }, sg.sigProxy ? { sigBy: sg.sigBy } : {})); commit(b);
   closeModal(); toast(x.name + '\'s tab put on credit · ' + (sg.sigProxy ? 'signed for them by ' + sg.sigBy : 'signed'), eid);
 }
@@ -3622,7 +3652,7 @@ function sheetRows() {
     var lines = function (types, unitsOnly) { return S.log.reduce(function (a, e) { return types.indexOf(e.type) < 0 ? a : a + (e.lines || []).reduce(function (x, l) { return l.item !== i.id ? x : l.v === 2 ? x + (unitsOnly ? l.ds : l.dc) : (hasCage(i) ? (l.by === 'unit') === !!unitsOnly : !unitsOnly) ? x + l.cases * (l.pk || 1) : x; }, 0); }, 0); };
     var mixIn = function (types) { return S.log.reduce(function (a, e) { return types.indexOf(e.type) < 0 ? a : a + (e.lines || []).reduce(function (x, l) { return x + ((l.mix || {})[i.id] || 0); }, 0); }, 0); }, gmv = S.log.reduce(function (a, e) { return e.type === 'gmove' ? a + ((e.mix || {})[i.id] || 0) : a; }, 0);   /* brands: what came in through a group purchase or a case moved to the fridge */
     var R = { id: i.id, shelf: !!i.shelf, store: hasCage(i), direct: !hasCage(i), unit: unitName(i), name: i.name, price: i.price, per: per(i), open: i.open || 0, stock: i.stock, cageOpen: i.cageOpen || 0, cage: i.cage,
-      gone: s(function (e) { return e.type === 'sale' || e.type === 'count' ? e.qty : 0; }), soldAmt: s(function (e) { return e.type === 'sale' || e.type === 'count' ? e.amt : 0; }), crQ: s(function (e) { return e.type === 'cnote' && !creditCover().set[e.id] ? e.qty : 0; }), crAmt: s(function (e) { return e.type === 'cnote' && !creditCover().set[e.id] ? e.amt : 0; }), spQ: s(function (e) { return e.type === 'snote' ? e.qty : 0; }), spAmt: s(function (e) { return e.type === 'snote' ? e.amt : 0; }), gwQ: s(function (e) { return e.type === 'gnote' ? e.qty : 0; }), gwAmt: s(function (e) { return e.type === 'gnote' ? e.amt : 0; }), counted: L.some(function (e) { return e.type === 'count'; }), moved: s(function (e) { return e.type === 'move' ? e.qty : 0; }) + gmv, movedCases: s(function (e) { return e.type === 'move' || e.type === 'gmove' ? e.cases : 0; }),
+      gone: s(function (e) { return e.type === 'sale' || e.type === 'count' ? e.qty : 0; }), soldAmt: s(function (e) { return e.type === 'sale' || e.type === 'count' ? e.amt : 0; }), crQ: s(function (e) { return (e.type === 'cnote' || (e.type === 'sale' && e.cr)) && !creditCover().set[e.id] ? e.qty : 0; }), crAmt: s(function (e) { return (e.type === 'cnote' || (e.type === 'sale' && e.cr)) && !creditCover().set[e.id] ? e.amt : 0; }), spQ: s(function (e) { return e.type === 'snote' ? e.qty : 0; }), spAmt: s(function (e) { return e.type === 'snote' ? e.amt : 0; }), gwQ: s(function (e) { return e.type === 'gnote' ? e.qty : 0; }), gwAmt: s(function (e) { return e.type === 'gnote' ? e.amt : 0; }), counted: L.some(function (e) { return e.type === 'count'; }), moved: s(function (e) { return e.type === 'move' ? e.qty : 0; }) + gmv, movedCases: s(function (e) { return e.type === 'move' || e.type === 'gmove' ? e.cases : 0; }),
       spoil: s(function (e) { return e.type === 'spoil' ? e.qty : 0; }), adj: s(function (e) { return e.type === 'adjust' ? e.qty : 0; }), edit: s(function (e) { return e.type === 'stockedit' ? e.qty : 0; }), cedit: s(function (e) { return e.type === 'stockedit' ? e.cases : 0; }), cadj: s(function (e) { return e.type === 'cageadj' ? e.qty : 0; }), bought: lines(['buy', 'other']), ub: isGrp(i) ? 0 : lines(['buy', 'other'], true) + mixIn(['buy', 'other']) };
     R.store = R.store || R.bought > 0 || R.movedCases > 0; R.direct = !R.store;   /* anything bought into storage this shift shows in the storage list */
     R.sold = Math.max(0, R.gone - R.spQ - R.gwQ);   /* sold = what left the fridge by counting, minus what was spoiled; credit is part of sold */
@@ -3731,7 +3761,7 @@ function shortAllList() {   /* every shift and what it still owes for shortages,
     return { wk: w, short: sh, repaid: rp, owed: Math.max(0, r2(sh - rp)) };
   });
 }
-function handoverLists(ow, sl, live) {   /* undefined = an older handover that did not keep the lists. One card: the shifts' shortages on top (colour pills), the people who owe on credit below */
+function handoverLists(ow, sl, live, tabs) {   /* undefined = an older handover that did not keep the lists. One card: the shifts' shortages on top (colour pills), the people who owe on credit below */
   if (!Array.isArray(ow) && !Array.isArray(sl)) return '';
   var h = '<div class="card sum"><h2>' + (live ? 'Still owed now' : 'Still owed when it was handed over') + '</h2><div class="muted" style="margin:-4px 0 4px">Every shift and everyone who owes, whoever worked the shift' + (live ? ' · as of ' + new Date().toLocaleString() : '') + '</div>';
   if (Array.isArray(sl)) {
@@ -3741,6 +3771,7 @@ function handoverLists(ow, sl, live) {   /* undefined = an older handover that d
   if (Array.isArray(ow)) {
     h += '<p class="flab" style="margin-top:14px">Credit · people who owe</p>' + (ow.length ? ow.map(function (x) { return '<div><span>' + esc(x.label) + '</span><b style="color:var(--exp)">' + money(x.bal) + '</b></div>'; }).join('') + '<div class="t"><span>Total credit</span><span style="color:var(--exp)">' + money(ow.reduce(function (a, x) { return a + x.bal; }, 0)) + '</span></div>' : '<div class="muted">Nobody owes anything on credit.</div>');
   }
+  if (Array.isArray(tabs) && tabs.length) h += '<p class="flab" style="margin-top:14px">Open tabs · ' + tabs.length + ' · ' + money(r2(tabs.reduce(function (a, x) { return a + x.total; }, 0))) + '</p>' + tabs.map(function (x) { return '<div><span>' + esc(x.name) + (x.wk ? ' ' + wsw(x.wk) : '') + '<div class="muted">' + x.n + (x.n === 1 ? ' item' : ' items') + ' · ' + (x.noSign ? '⚠ left without signing' + (x.why ? ': ' + esc(x.why) : '') : 'not signed yet') + '</div></span><b style="color:var(--exp)">' + money(x.total) + '</b></div>'; }).join('') + (live ? '<div class="muted" style="margin-top:6px">These are still owed. The next shift carries on with them from the Credit page (Open tabs).</div>' : '');
   return h + '</div>';
 }
 function creditCard(t) {
@@ -3802,7 +3833,7 @@ function vHandover() {
   if (fundSnap().length) h += hoFold('hofsto', '<b>💰 Stored cash breakdown</b> <span class="muted" style="font-size:12px">' + money(storedTotal()) + '</span>', storedBreakHtml(fundSnap(), storedTotal(), 'ho', true));
   var soldN = rows.filter(function (r) { return r.sold > 0; }), soldCash = soldN.reduce(function (a, r) { return a + Math.max(0, r.soldAmt - r.crAmt - r.spAmt - (r.gwAmt || 0)); }, 0), soldQ = soldN.reduce(function (a, r) { return a + r.sold; }, 0);
   h += hoFold('hofsold', '<b>Sold this shift</b> <span class="muted" style="font-size:12px">' + soldQ + (soldQ === 1 ? ' item' : ' items') + ' sold · ' + money(soldCash) + '</span>', soldCards(rows, { shift: { name: sh.name, date: sh.date, half: sh.half } }, 'Sold this shift'));
-  h += creditCard(t) + handoverLists(owingList(), shortAllList());
+  h += creditCard(t) + handoverLists(owingList(), shortAllList(), false, tabsSnap());
   h += '<div class="card"><label>Remarks</label><input data-sh="notes" value="' + esc(sh.notes) + '" placeholder="e.g. 2 Solo spoiled"></div>';
   var locked = sh.mode === 'locked';
   h += '<div class="card"><label>Handover type <b style="color:var(--exp)">*</b></label><div class="seg" style="grid-template-columns:1fr 1fr"><button data-act="mode" data-m="person" class="' + (locked ? '' : 'on') + '">👤 To a person</button><button data-act="mode" data-m="locked" class="' + (locked ? 'on' : '') + '">🔒 Locked</button></div>' +
@@ -4145,7 +4176,7 @@ function evRow(e, cancelable) {
   else if (e.type === 'gnote') { ic = '🎁'; tx = 'Goodwill: ' + e.qty + ' × ' + e.name; sub = esc(e.note || '') + (e.gwTo ? ' · given to ' + esc(e.gwTo) : ''); }
   else if (e.type === 'snote') { ic = '🗑'; tx = 'Spoiled note: ' + e.qty + ' × ' + e.name; sub = e.qty + (e.qty === 1 ? ' of the items counted was' : ' of the items counted were') + ' spoiled'; }
   else if (e.type === 'tabopen') { ic = '📂'; tx = 'Tab opened: ' + (e.crName || plab(e.cr)); sub = ''; amt = ''; }
-  else if (e.type === 'tabsign') { ic = '✍️'; tx = 'Tab put on credit: ' + (e.crName || plab(e.cr)); sub = e.items || ''; amt = money(e.amt); col = 'var(--soon)'; }
+  else if (e.type === 'tabsign') { ic = e.unsigned ? '⚠️' : '✍️'; tx = e.unsigned ? 'Tab left without signing: ' + (e.crName || plab(e.cr)) : e.late ? 'Tab signed later: ' + (e.crName || plab(e.cr)) : 'Tab put on credit: ' + (e.crName || plab(e.cr)); sub = (e.items || '') + (e.unsigned ? ' · ' + (tabById(e.tab) ? '⚠ not signed' : 'now signed or paid') + (e.reason ? ' · ' + e.reason : '') : ''); amt = money(e.amt); col = e.unsigned ? 'var(--exp)' : 'var(--soon)'; }
   else if (e.type === 'loan') { ic = '🤝'; tx = 'Cash lent to ' + (e.crName || plab(e.cr)); sub = e.note || ''; amt = '− ' + money(e.amt); col = 'var(--soon)'; }
   else if (e.type === 'pay') { ic = '💵'; var pwho = e.crName || plab(e.person), pbal = balance(e.person || e.cr || ''); tx = pwho + ' paid ' + money(e.amt); sub = pbal > 0.004 ? money(pbal) + ' still owed' : 'paid in full'; amt = '+ ' + money(e.amt); col = 'var(--ok)'; }
   else if (e.type === 'buy') { ic = '🧾'; tx = 'Bought ' + buyText(e); sub = (e.supplier || '') + (e.tax ? ' · tax ' + money(e.tax) : '') + (e.writeoff ? ' · change not kept ' + money(e.writeoff) : '') + (e.advId ? ' · paid with cash given earlier' + (advOf(e.advId) ? ' (' + money(advOf(e.advId).amt) + ')' : '') : ''); amt = e.advId && !(e.amt > 0) ? 'paid earlier' : '− ' + money(e.amt); }
@@ -4973,7 +5004,7 @@ function shiftDetailHtml(d, evs) {
     '<div class="card sum"><h2>Cash</h2>' + row('Received from previous handover', money(d.received)) + row('Sales', '+ ' + money(d.sales)) + (d.cr ? row('Sold on credit (not paid)', '− ' + money(d.cr)) : '') + (d.paid ? row('Credit payments received', '+ ' + money(d.paid)) : '') + (d.loans ? row('Cash lent out', '− ' + money(d.loans)) : '') + (d.purch ? row('Purchases', '− ' + money(d.purch)) : '') + (d.used ? row('Cash used', '− ' + money(d.used)) : '') +
     '<div class="t"><span>Expected</span><span>' + money(d.expected) + '</span></div>' + row('Counted by ' + esc(d.fromName || 'the outgoing shift'), money(d.counted)) + (d.status === 'accepted' ? row('Counted by ' + esc(d.receivedByName || 'the incoming shift'), money(d.receivedCash)) : '') +
     (d.status === 'accepted' ? (d.shortCash ? row('Cash short', money(d.shortCash), 'var(--exp)') : '') + (d.shortItems ? row('Stock short (selling price)', money(d.shortItems), 'var(--exp)') : '') + (d.over ? row('Cash over', money(d.over), 'var(--soon)') : '') + '<div class="t"><span>Total short</span><span style="color:' + (d.short > 0 ? 'var(--exp)' : 'var(--ok)') + '">' + money(d.short || 0) + '</span></div>' : '') + '</div>' +
-    '<div class="card"><h2>Sold this shift</h2>' + tbl + '</div>' + handoverLists(d.owedBy, d.openShort) +
+    '<div class="card"><h2>Sold this shift</h2>' + tbl + '</div>' + handoverLists(d.owedBy, d.openShort, false, d.tabs) +
     ((d.trail || []).length || (d.fromWatch && d.fromWatch !== d.wk) ? trailHtml(d.trail || [], d.wk) : '') +
     '<div class="card"><h2>Entries (' + tl.length + ')</h2>' + (tl.length ? '<div class="list">' + tl.map(function (e) { return evRow(e, false); }).join('') + '</div>' : '<div class="muted">Detailed entries are kept for a year, then only this summary remains.</div>') + '</div>' +
     '';
@@ -5331,7 +5362,7 @@ function sheetLists(rows) {   /* the "Handover ready" sheet: In the shop, then o
 function prepareShow() {
   var t = totals(), sh = SH(), rows = hoRows(), locked = sh.mode === 'locked';
   wpPage(prepareShow, [], '<h2>' + (locked ? '🔒 Locked handover ready' : sameShiftHo(sh) ? 'Handover within the shift ready' : 'Handover ready') + '</h2>' + (sameShiftHo(sh) ? '<div class="card" style="background:var(--soon-bg);box-shadow:none"><b>Same shift</b><div style="margin-top:4px">The ' + esc(sh.name) + ' shift keeps going. The next person counts what is here and carries on.</div></div>' : '') + '<div class="card sum"><div><span>Shift</span><b>' + sh.name + ' · ' + sh.date + ' ' + HL(sh.half) + '</b></div><div><span>From</span><b>' + esc(myName()) + '</b></div><div><span>To</span><b>' + (locked ? 'Locked: no one in particular' : esc(tosText())) + '</b></div><div><span>Received</span><b>' + money(r2(sh.received - (sh.storedIn || 0))) + '</b></div><div><span>Sales</span><b>' + money(t.sales) + '</b></div><div><span>Total items sold</span><b>' + t.sold + '</b></div>' + (t.crN ? '<div><span>Unpaid credit given</span><b>' + money(t.crN) + '</b></div>' : '') + (t.loans ? '<div><span>Cash lent out</span><b>' + money(t.loans) + '</b></div>' : '') + (t.purch ? '<div><span>Purchases</span><b>' + money(t.purch) + '</b></div>' : '') + (t.used - t.usedStored - t.adv > 0.004 ? '<div><span>Cash used</span><b>' + money(r2(t.used - t.usedStored - t.adv)) + '</b></div>' : '') + (t.adv > 0.004 ? '<div><span>Cash given for stock (not spending yet)</span><b>' + money(t.adv) + '</b></div>' : '') + (t.chg > 0.004 ? '<div><span>Change returned</span><b>' + money(t.chg) + '</b></div>' : '') + (t.don > 0.004 ? '<div><span>🎁 Donations and events</span><b>+ ' + money(t.don) + '</b></div>' : '') + (Math.abs(t.sav) > 0.004 ? '<div><span>🏦 Savings moved</span><b>' + (t.sav > 0 ? '+ ' : '− ') + money(Math.abs(t.sav)) + '</b></div>' : '') + (storedTotal() > 0.004 ? '<div><span>Stored cash' + storedSub(fundSnap()) + '</span><b>+ ' + money(storedTotal()) + '</b></div>' : '') + '<div class="t"><span>Cash expected</span><span>' + money(t.cash) + '</span></div><div><span>Cash counted</span><b>' + money(sh.counted === '' ? t.cash : num(sh.counted)) + '</b></div>' + (sh.counted !== '' && num(sh.counted) !== t.cash ? '<div><span>' + (num(sh.counted) < t.cash ? 'Cash short' : 'Cash over') + '</span><b style="color:var(--' + (num(sh.counted) < t.cash ? 'exp' : 'soon') + ')">' + money(Math.abs(num(sh.counted) - t.cash)) + '</b></div><div class="muted" style="color:var(--' + (num(sh.counted) < t.cash ? 'exp' : 'soon') + ')">The next person checks this. ' + (num(sh.counted) < t.cash ? 'A shortage is recorded against the ' + esc(sh.name) + ' shift.' : 'The extra is recorded as cash over for the ' + esc(sh.name) + ' shift.') + '</div>' : '') + '</div>' + storedBreakHtml(fundSnap(), storedTotal(), 'pr') + (sealSnap().length ? '<div class="card" style="border-left:2px solid #e0a800;background:var(--soon-bg)"><b>🔒 Sealed, not counted</b>' + sealSnap().map(function (x) { return '<div class="row" style="padding:4px 0"><span class="grow">' + esc(x.name) + ' · put in by ' + esc(x.giver) + '</span><b>' + money(x.amt) + ' written</b></div>'; }).join('') + '<div class="muted">Handed over still sealed. The next shift checks that each one is there.</div></div>' : '') +
-    handoverLists(owingList(), shortAllList()) + sheetLists(rows) + (sh.notes ? '<div class="card"><label>Remarks</label>' + esc(sh.notes) + '</div>' : '') +
+    handoverLists(owingList(), shortAllList(), false, tabsSnap()) + sheetLists(rows) + (sh.notes ? '<div class="card"><label>Remarks</label>' + esc(sh.notes) + '</div>' : '') +
     '<div class="card"><label>Signed</label><img class="sigimg" src="' + M.signature + '" alt="signature"><div class="muted">' + esc(myName()) + ' · ' + hhmm(Date.now()) + '</div></div>' +
     '<div class="noprint"><button class="btn green block" data-act="hoask">Hand over now</button>' +
     '<div class="row" style="margin:10px 0"><button class="btn sec grow" data-act="copy">Copy text</button><button class="btn sec grow" data-act="print">Print</button></div><button class="btn sec block" data-act="close">Close</button></div>');
@@ -5392,12 +5423,12 @@ function doHandover2(sys) {   /* sys: a system handover, sent by someone else fo
     shift: { name: sh.name, half: sh.half, date: sh.date, sid: sh.sid }, cash: sh.counted === '' ? t.cash : num(sh.counted), computed: t.cash, sales: t.sales, sold: t.sold, cr: t.crN, loans: t.loans, used: t.used, paid: t.paidN, purch: t.purch, received: sh.received, notes: sh.notes, sig: sys ? '' : M.signature, expireAt: EXP(),
     items: rows.map(function (r) { return { id: r.id, shelf: r.shelf, store: r.store, unit: r.unit, name: r.name, price: r.price, per: r.per, open: r.open, stock: r.stock, sold: r.sold, credit: r.crQ, spoiled: r.spQ, goodwill: r.gwQ || 0, gwAmt: r.gwAmt || 0, cageOpen: r.cageOpen, cage: r.cage, gone: r.gone, moved: r.moved, movedCases: r.movedCases || 0, bought: r.bought, ub: r.ub || 0, edit: r.edit, cedit: r.cedit, adj: r.adj, cadj: r.cadj, spoil: r.spoil, soldAmt: r.soldAmt, crAmt: r.crAmt, spAmt: r.spAmt }; }),
     edits: S.log.filter(function (e) { return e.type === 'stockedit'; }).map(editInfo),
-    crShift: t.crN, owedTotal: owing().reduce(function (a, x) { return a + x.bal; }, 0), owedBy: owingList(), openShort: shortAllList(), stored: fundSnap(), storedTotal: storedTotal(), sealed: sealSnap(), sealGiver: Object.keys(HOSEAL).filter(function (k) { return HOSEAL[k]; }) };
+    crShift: t.crN, owedTotal: owing().reduce(function (a, x) { return a + x.bal; }, 0), owedBy: owingList(), tabs: tabsSnap(), openShort: shortAllList(), stored: fundSnap(), storedTotal: storedTotal(), sealed: sealSnap(), sealGiver: Object.keys(HOSEAL).filter(function (k) { return HOSEAL[k]; }) };
   var hd = String(sh.date || '').split('/'), cashRows = soldRows(rows).map(function (x) { return { n: x.r.name, o: x.r.open, a: x.plus, s: x.r.sold, c: x.cash, w: x.r.stock, cr: x.r.crQ, sp: x.r.spQ }; });
   h.sum = !same; if (sys) { h.system = true; h.closedBy = EMAIL; h.closedByName = myName(); h.shiftEnd = sys.end; }
   var b = writeBatch(DB); b.set(ref('handovers/' + id), h);
   if (!sys && !same && gn && gn.end - Date.now() < 2 * 36e5) { newEv(); mkEvent(b, 'shiftrec', null, 0, 0, { note: myName() + ' recorded until ' + hhmm(Date.now()) + ', covering the ' + gn.name + ' shift\'s time.', dly: 0 }); }   /* v3.92: the safety net: that shift is not charged */
-  if (!same) b.set(ref('shifts/' + sh.sid), { expireAt: EXPY(), sid: sh.sid, wk: sh.name, date: sh.date, half: sh.half, day: hd.length === 3 ? hd[2] + '-' + hd[1] + '-' + hd[0] : '', status: 'open', handoverId: id, fromEmail: gEmail, fromName: gName, fromWatch: h.fromWatch, system: !!sys, closedByName: sys ? myName() : '', trail: ctlTrail(), toLabels: h.toLabels, locked: locked, received: sh.received, sales: t.sales, cr: t.crN, paid: t.paidN, loans: t.loans, purch: t.purch, used: t.used, adv: t.adv || 0, chg: t.chg || 0, don: t.don || 0, sav: t.sav || 0, stp: t.put, sin: sh.storedIn || 0, stu: t.usedStored || 0, sto: storedTotal(), expected: t.cash, counted: h.cash, sold: t.sold, rows: cashRows, owedBy: h.owedBy, openShort: h.openShort, its: packItems(h.items), edits: h.edits, notes: sh.notes || '', at: Date.now() }); b.update(ref('shop/state'), { controlEmail: '', controlName: '', pending: id });
+  if (!same) b.set(ref('shifts/' + sh.sid), { expireAt: EXPY(), tabs: tabsSnap(), sid: sh.sid, wk: sh.name, date: sh.date, half: sh.half, day: hd.length === 3 ? hd[2] + '-' + hd[1] + '-' + hd[0] : '', status: 'open', handoverId: id, fromEmail: gEmail, fromName: gName, fromWatch: h.fromWatch, system: !!sys, closedByName: sys ? myName() : '', trail: ctlTrail(), toLabels: h.toLabels, locked: locked, received: sh.received, sales: t.sales, cr: t.crN, paid: t.paidN, loans: t.loans, purch: t.purch, used: t.used, adv: t.adv || 0, chg: t.chg || 0, don: t.don || 0, sav: t.sav || 0, stp: t.put, sin: sh.storedIn || 0, stu: t.usedStored || 0, sto: storedTotal(), expected: t.cash, counted: h.cash, sold: t.sold, rows: cashRows, owedBy: h.owedBy, openShort: h.openShort, its: packItems(h.items), edits: h.edits, notes: sh.notes || '', at: Date.now() }); b.update(ref('shop/state'), { controlEmail: '', controlName: '', pending: id });
   HOSEAL = {}; var hoDone = commit(b); sel = null; qty = 1; tab = 'sell'; closeModal(); if (!$('#spage').hidden) spClose(); toast(sys ? sh.name + '\'s shift is closed. The handover is waiting to be taken and counted.' : 'Handed over. You are now view only.');
   if (hoDone && hoDone.then) hoDone.then(function () { pushNotify('handover', id); }, function () {});
 }
@@ -5679,7 +5710,7 @@ function showRx(keep) {
     gapTop + (rxOnList(h) || !rxHasDetail(h) ? corrCards() + rxWarn(h) : '') + '<div class="card sum"><div><span>From</span><b>' + esc(hnl(h.fromName, h.fromEmail)) + (h.fromWatch ? '<div class="muted" style="font-weight:500">' + esc(h.fromWatch) + ' watch' + (h.fromWatch !== h.shift.name ? ' · visiting, the ' + esc(h.shift.name) + ' watch was on duty' : '') + '</div>' : '') + '</b></div><div><span>Handed over</span><b>' + new Date(h.at).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + '</b></div><div><span>To</span><b>' + (h.locked ? 'Locked (no one in particular)' : esc((h.toLabels || []).join(', '))) + '</b></div><div><span>Shift</span><b>' + esc(h.shift.name) + ' · ' + esc(h.shift.date) + ' ' + esc(HL(h.shift.half)) + '</b></div><div><span>Sales</span><b>' + money(h.sales) + '</b></div>' + (typeof h.sold === 'number' ? '<div><span>Total items sold</span><b>' + h.sold + '</b></div>' : '') + '<div><span>Cash handed over</span><b>' + money(h.cash) + '</b></div>' + (typeof h.computed === 'number' && r2(h.computed - h.cash) > 0 ? '<div><span>Cash short when counted</span><b style="color:var(--exp)">' + money(r2(h.computed - h.cash)) + '</b></div>' : '') + (typeof h.computed === 'number' && r2(h.cash - h.computed) > 0 ? '<div><span>Cash over when counted</span><b style="color:var(--soon)">' + money(r2(h.cash - h.computed)) + '</b></div>' : '') + '</div>') +
     (rxOnList(h) ? rxDetail(h) + '<button class="btn block" data-act="rxcheck">Check items</button><button class="btn sec block" data-act="close" style="margin-top:10px">Back to Count</button>' : (rxHasDetail(h) ? '<button class="btn sec sm" data-act="rxlist" style="margin-bottom:10px">‹ See what was sold again</button>' : '') + '<div class="rxbar" id="rx-bar"></div>' + rxCashCard(h, v) + rxNote() +
     rxCard(h, v, 'fridge') + rxCard(h, v, 'shelf') + rxCard(h, v, 'cage') + rxExtraCard(h, v) +
-    (compact ? (function () { var cc = hoCashCard(h, true); return cc ? rxFold('cashadd', 'How the cash added up', cc) : ''; })() : hoCashCard(h)) + editsCard(h.edits) + (rxHasDetail(h) ? '' : rxCredit(h)) + handoverLists(h.owedBy, h.openShort) + ((h.trail || []).length ? trailHtml(h.trail, h.shift.name, h.fromName, h.fromWatch) : '') +
+    (compact ? (function () { var cc = hoCashCard(h, true); return cc ? rxFold('cashadd', 'How the cash added up', cc) : ''; })() : hoCashCard(h)) + editsCard(h.edits) + (rxHasDetail(h) ? '' : rxCredit(h)) + handoverLists(h.owedBy, h.openShort, false, h.tabs) + ((h.trail || []).length ? trailHtml(h.trail, h.shift.name, h.fromName, h.fromWatch) : '') +
     (h.notes ? '<div class="card"><label>Remarks</label>' + esc(h.notes) + '</div>' : '') +
     (h.sig ? '<div class="card"><label>Signed by ' + esc(hnl(h.fromName, h.fromEmail)) + '</label><img class="sigimg" src="' + h.sig + '" alt="signature"></div>' : '') +
     rxGapBlock() +
@@ -7801,8 +7832,12 @@ document.addEventListener('click', function (e) {
   else if (a === 'tabsettle') tabSettle(id);
   else if (a === 'tabhow') { TABHOW = b.dataset.v; tabSettle(id, TABHOW); }
   else if (a === 'tabgo') tabGo(id);
+  else if (a === 'tableft') tabLeft(id, ($('#tl-reason') && $('#tl-reason').value || '').trim());
+  else if (a === 'tabsignnow') { var xs = tabById(id); if (xs) signConfirm({ pid: xs.pid, ng: null, nm: xs.name, title: 'Sign the tab now?', what: 'took ' + tabList(xs) + ' on credit · ' + money(xs.total || 0), body: '<b>' + esc(xs.name) + '</b> · ' + money(xs.total || 0) + '<div class="muted">' + esc(tabList(xs)) + '</div>', done: function (sg) { tabCredit(id, sg); } }); }
+  else if (a === 'tabpaynow') { var xp = tabById(id); if (xp) askConfirm('Paid?', '<b>' + esc(xp.name) + '</b> pays <b>' + money(xp.total || 0) + '</b> in cash<br><span class="muted">No signature needed once it is paid.</span>', 'Yes, tab paid ' + money(xp.total || 0), function () { tabPay(id); }); }
   else if (a === 'tabadd') tabAdd(id);
   else if (a === 'tabitem') tabAddItem(id, b.dataset.v);
+  else if (a === 'tbstep') tbStep(b.dataset.v, +b.dataset.d);
   else if (a === 'tabrm') tabRemove(id, +b.dataset.v);
   else if (a === 'cledger') creditLedger();
   else if (a === 'oshadd') { OP.sh.push({ date: '', wk: '', who: '', cash: '', stock: '', note: '' }); opForm(); }
@@ -8301,6 +8336,7 @@ document.addEventListener('input', function (e) {
   else if (t.dataset.oc) { OP.counts[t.dataset.oc] = OP.counts[t.dataset.oc] || {}; OP.counts[t.dataset.oc][t.dataset.f] = t.value; }
   else if (t.id === 'gd-q') { $('#gd-body').innerHTML = guideHtml(t.value); }
   else if (t.id === 'sw-q') $('#sw-list').innerHTML = swList(t.value);
+  else if (t.id === 'tb-q') $('#tb-list').innerHTML = tbList(t.value);
   else if (t.id === 'ip-q') { $('#ip-list').innerHTML = ipList(t.value); $('#ip-new').innerHTML = ipNewRow(t.value); }
   else if (t.dataset.sp) { SP[t.dataset.sp] = t.value; spLive(); }
   else if (t.dataset.step && /^sp[fc][12]$/.test(t.dataset.step) && SP) { spSet(t.dataset.step.slice(2), Math.floor(num(t.value)) || 0); spLive(); }
