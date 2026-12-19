@@ -336,7 +336,7 @@ function writeBatch(db) {
   }
   var f = { set: function () { return f; }, update: function () { return f; }, delete: function () { return f; }, commit: function () { return Promise.reject(VIEWERR()); } }; return f;
 }
-var APP_VERSION = '4.60', RULES_VERSION = '2.50';   /* shown in Settings; the deploy zip and the rules file carry the same numbers */
+var APP_VERSION = '4.61', RULES_VERSION = '2.50';   /* shown in Settings; the deploy zip and the rules file carry the same numbers */
 /* ---------- the workplace settings (places/{pid}/config/main); until it is read, Couva's own values are used ---------- */
 var DEFAULT_CFG = {
   shifts: [{ name: 'Black', color: '#14181C' }, { name: 'White', color: '#FFFFFF' }, { name: 'Blue', color: '#1F6FA8' }, { name: 'Red', color: '#C7361F' }],
@@ -4477,6 +4477,12 @@ function hoSheet(id, kind, wk2) {   /* the short handover pop-up: who, the resul
   spentLoad(d);
 }
 var TABH = {};
+function tabAddLive(e) {   /* what a tab round holds NOW: items removed from the tab afterwards are not counted (this shift only; older shifts keep the recorded figure) */
+  if (e.type !== 'tabadd' || e.sid !== SH().sid || !e.tabBatch) return { sum: e.sum || 0, lines: e.lines || '', gone: false };
+  var ss = S.log.filter(function (x) { return x.type === 'sale' && x.tab === e.tab && x.tabBatch === e.tabBatch; }), sum = 0, tx = [];
+  ss.forEach(function (x) { sum += x.amt || 0; tx.push(x.qty + ' × ' + x.name); });
+  return { sum: r2(sum), lines: tx.join(', '), gone: !ss.length };
+}
 function tabGroups(imp) {   /* History: everything about one tab in a shift is one row; tap it for the times */
   var rest = [], by = {}, order = [];
   imp.forEach(function (e) {
@@ -4485,7 +4491,7 @@ function tabGroups(imp) {   /* History: everything about one tab in a shift is o
   });
   var rows = order.filter(function (k) { var x = by[k]; return !(x.some(function (e) { return e.type === 'tabclose'; }) && !x.some(function (e) { return e.type === 'tabadd' || e.type === 'tabsign' || e.type === 'pay'; })); }).map(function (k) {   /* a tab closed with nothing on it leaves no row */
     var l = by[k].slice().sort(function (a, b) { return a.t - b.t; }), f = l[0], last = l[l.length - 1], tot = 0, n = 0, st = 'Open', ic = '📂', set = null;
-    l.forEach(function (e) { if (e.type === 'tabadd') { tot += e.sum || 0; n++; } if (e.type === 'tabsign' || e.type === 'pay' || e.type === 'tabclose') set = e; });
+    l.forEach(function (e) { if (e.type === 'tabadd') { var lv = tabAddLive(e); if (!lv.gone) { tot += lv.sum; n++; } } if (e.type === 'tabsign' || e.type === 'pay' || e.type === 'tabclose') set = e; });
     if (set) { if (set.type === 'tabclose') st = 'Closed, nothing added'; else if (set.type === 'pay') { st = 'Paid'; ic = '💵'; tot = set.amt || tot; } else if (set.unsigned) { st = tabById(set.tab) ? '⚠ Left without signing' : 'Left without signing, now signed or paid'; ic = '⚠️'; tot = set.amt || tot; } else { st = set.sigProxy ? 'Signed for them' : 'Signed'; ic = '✍️'; tot = set.amt || tot; } }
     TABH[k] = l;
     return { t: last.t, html: evRow({ type: 'tabrow', id: 'tabrow-' + k, key: k, t: last.t, sid: f.sid, cur: f.sid === SH().sid, ic: ic, tx: (f.crName || plab(f.cr)) + '\'s tab', sub: (n ? n + (n === 1 ? ' round' : ' rounds') + ' · ' : '') + st + ' · opened ' + hhmm(f.t), amt: money(tot), byName: f.byName }, false) };
@@ -4514,11 +4520,11 @@ function tabCancelGo(key) {
 function tabHistSheet(key) {
   var l = TABH[key]; if (!l || !l.length) return; var f = l[0], who = f.crName || plab(f.cr), kv = function (a, b) { return '<div class="hkv"><span>' + a + '</span><b>' + b + '</b></div>'; };
   var bal = balance(f.person || f.cr || ''), tot = 0, set = null;
-  l.forEach(function (e) { if (e.type === 'tabadd') tot += e.sum || 0; if (e.type === 'tabsign' || e.type === 'pay' || e.type === 'tabclose') set = e; });
+  l.forEach(function (e) { if (e.type === 'tabadd') tot += tabAddLive(e).sum; if (e.type === 'tabsign' || e.type === 'pay' || e.type === 'tabclose') set = e; });
   var line = function (e) {
     var who2 = esc(e.byName || 'A member'), txt = '', img = '';
     if (e.type === 'tabopen') txt = 'Tab opened';
-    else if (e.type === 'tabadd') txt = 'Added: ' + esc(e.lines || '') + ' · ' + money(e.sum || 0);
+    else if (e.type === 'tabadd') { var lv = tabAddLive(e); txt = lv.gone ? 'Added, then all removed' : 'Added: ' + esc(lv.lines) + ' · ' + money(lv.sum); }
     else if (e.type === 'pay') txt = 'Paid ' + money(e.amt) + ' in cash';
     else if (e.type === 'tabclose') txt = 'Tab closed, nothing was added';
     else if (e.unsigned) txt = '⚠ Left without signing · ' + money(e.amt) + (e.reason ? '<div class="muted" style="font-weight:400">' + esc(e.reason) + '</div>' : '');
