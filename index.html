@@ -334,7 +334,7 @@ function writeBatch(db) {
   }
   var f = { set: function () { return f; }, update: function () { return f; }, delete: function () { return f; }, commit: function () { return Promise.reject(VIEWERR()); } }; return f;
 }
-var APP_VERSION = '4.52', RULES_VERSION = '2.49';   /* shown in Settings; the deploy zip and the rules file carry the same numbers */
+var APP_VERSION = '4.53', RULES_VERSION = '2.49';   /* shown in Settings; the deploy zip and the rules file carry the same numbers */
 /* ---------- the workplace settings (places/{pid}/config/main); until it is read, Couva's own values are used ---------- */
 var DEFAULT_CFG = {
   shifts: [{ name: 'Black', color: '#14181C' }, { name: 'White', color: '#FFFFFF' }, { name: 'Blue', color: '#1F6FA8' }, { name: 'Red', color: '#C7361F' }],
@@ -1323,7 +1323,7 @@ function inetPaidHtml(mk) {   /* one card per shift: the people with the whole y
       body = '<div class="muted" style="margin:6px 0 2px">Tap <b>Away?</b> for someone not paying this month. They show N/A and the ✗ goes.</div>' + ps.map(function (p) { var st = inetSt(p, mk, paid); var right = st === 'paid' ? '<span class="t" style="color:var(--ok);font-weight:800">✓ paid</span>' : st === 'na' ? '<span class="away" data-act="inetnaset" data-id="' + esc(p.id) + '" data-v="0">Bring back</span>' : '<span class="away" data-act="inetnaset" data-v="1" data-id="' + esc(p.id) + '">Away?</span>';
         return '<div class="row" style="padding:9px 0;border-top:1px solid var(--line)"><span class="grow">' + (st === 'na' ? '<span class="nab" style="display:inline-block;background:#e1ecfb;color:#1b5fa8;font-weight:800;font-size:10px;border-radius:5px;padding:1px 5px;margin-right:6px">N/A</span>' : '') + esc(plabel(p)) + '</span>' + right + '</div>'; }).join('');
     } else {
-      body = '<table style="border-collapse:collapse;width:100%;table-layout:fixed"><tr><th style="width:104px"></th>' + 'JFMAMJJASOND'.split('').map(function (m, i) { return '<th style="font-size:10.5px;padding:3px 0;color:' + (i === mi ? 'var(--ink)' : 'var(--muted)') + ';' + (i === mi ? hl + ';border-radius:6px 6px 0 0' : '') + '">' + m + '</th>'; }).join('') + '</tr>' +
+      body = '<table style="border-collapse:collapse;width:100%;table-layout:fixed"><tr><th style="width:104px"></th>' + 'JFMAMJJASOND'.split('').map(function (m, i) { return '<th style="text-align:center;font-size:10.5px;padding:3px 0;color:' + (i === mi ? 'var(--ink)' : 'var(--muted)') + ';' + (i === mi ? hl + ';border-radius:6px 6px 0 0' : '') + '">' + m + '</th>'; }).join('') + '</tr>' +
         ps.map(function (p) { return '<tr><td style="text-align:left;font-size:15px;padding:7px 4px 7px 0;border-top:1px solid var(--line);overflow:hidden;white-space:nowrap;text-overflow:ellipsis">' + esc(plabel(p)) + '</td>' + MONTHS.map(function (nm, i) { var ym = yr + '-' + ('0' + (i + 1)).slice(-2); return '<td style="text-align:center;border-top:1px solid var(--line);' + (i === mi ? hl : '') + '">' + inetMark(inetSt(p, ym, paid)) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table>';
     }
     h += '<div class="card">' + head + body + '</div>'; });
@@ -2595,6 +2595,22 @@ function acWho(q) {
 }
 var WHOFOR = 'ac';   /* who the name picked in the people search belongs to: Add cash ('ac') or Use cash ('uc') */
 function acWhoModal(uc) { WHOFOR = uc ? 'uc' : 'ac'; modal('<h2>' + (uc ? 'Who is the cash given to?' : 'Who gave it?') + '</h2><div class="sq"><input id="acw-q" placeholder="Search a name" autocomplete="off"></div><div class="list" id="acw-list">' + acWho('') + '</div><button class="btn sec block" data-act="acback" style="margin-top:10px">Back</button>', true); }
+function acMoSheet(keepScroll) {   /* Change month: a scrolling list, next month at the top, this month selected, 12 months back */
+  var cur = mkOf(Date.now()), top = mkAdd(cur, 1), sel = INETUI.mp || AC.mo || cur, lo = mkAdd(cur, -11), paid = inetPaidMap();
+  if (AC.mo && AC.mo < lo) lo = AC.mo; if (sel < lo) lo = sel;
+  var tk = AC.wk ? inetPeople(AC.wk).filter(function (p) { return AC.ticks && AC.ticks[p.id] && inetSt(p, sel, paid) !== 'na'; }) : [], rows = '';
+  function skipped(m) { return tk.filter(function (p) { return ((paid[p.id] || {})[m] || 0) > 0.004; }); }
+  for (var m = top; m >= lo; m = mkAdd(m, -1)) {
+    var on = m === sel, sk = skipped(m), sub = m === top ? 'Next month' : '', tag = m === cur ? '<span style="background:var(--ok-bg);color:var(--ok);font-weight:700;font-size:12px;border-radius:8px;padding:1px 8px">This month</span>' : m === top ? '<span style="background:var(--soon-bg);color:var(--soon);font-weight:700;font-size:12px;border-radius:8px;padding:1px 8px">Ahead</span>' : '';
+    if (sk.length) sub = (sk.length === 1 ? plabel(sk[0]) + ' has' : sk.length + ' have') + ' already paid';
+    rows += '<div data-act="acmopick" data-v="' + m + '" style="display:flex;align-items:center;gap:12px;padding:10px 8px;border-radius:12px;border:2px solid ' + (on ? 'var(--link)' : 'transparent') + ';' + (on ? 'background:var(--ok-bg);' : '') + 'cursor:pointer"><span style="width:22px;height:22px;border-radius:50%;border:2px solid ' + (on ? 'var(--link)' : 'var(--line)') + ';' + (on ? 'background:var(--link);' : '') + 'color:#fff;font-size:13px;display:flex;align-items:center;justify-content:center;flex:none">' + (on ? '✓' : '') + '</span><span class="grow" style="font-size:15px">' + mkLab(m) + (sub ? '<small class="muted" style="display:block;font-size:12.5px">' + esc(sub) + '</small>' : '') + '</span>' + tag + '</div>';
+  }
+  var sk2 = skipped(sel), left = tk.length - sk2.length, note = '';
+  if (sel !== cur) note = '<div style="background:var(--soon-bg);color:var(--soon);border-radius:12px;padding:8px 12px;font-size:13px;margin:8px 0">⚠ Not this month.' + (sk2.length ? ' ' + esc(sk2.map(plabel).join(', ')) + (sk2.length === 1 ? ' is' : ' are') + ' already paid for ' + esc(mkLab(sel).split(' ')[0]) + ' and ' + (sk2.length === 1 ? 'is' : 'are') + ' skipped. ' + left + (left === 1 ? ' person' : ' people') + ' left to collect: ' + money(r2(left * inetPrice(sel))) + '.' : '') + '</div>';
+  var old = $('#acmo-l'), st = keepScroll && old ? old.scrollTop : -1;
+  inetSheet('<h2 style="font-size:18px;margin-bottom:2px">Change month</h2><div class="muted" style="font-size:13px;margin-bottom:6px">Which month is this money for? Today is ' + new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) + '. Scroll for older months.</div><div id="acmo-l" style="max-height:38vh;overflow:auto;-webkit-mask-image:linear-gradient(#000 88%,transparent);mask-image:linear-gradient(#000 88%,transparent)">' + rows + '</div>' + note + '<button class="btn green block" data-act="acmouse" style="margin-top:10px">Use ' + esc(mkLab(sel)) + '</button><button class="btn sec block" data-act="acmocan" style="margin-top:8px">Cancel</button>');
+  var nl = $('#acmo-l'); if (nl) { if (st >= 0) nl.scrollTop = st; else { var so = nl.querySelector('[data-v="' + sel + '"]'); if (so) nl.scrollTop = Math.max(0, so.offsetTop - nl.offsetTop - 50); } }
+}
 function inetReviewDlg() {   /* the month is the first thing to check before internet money is recorded */
   var a = AC, cur = mkOf(Date.now()), ms = []; (a.payers || []).forEach(function (x) { x.mo.forEach(function (m) { if (ms.indexOf(m) < 0) ms.push(m); }); }); ms.sort();
   var bad = ms.some(function (m) { return m !== cur; }), amt = r2(num(a.amount)), f = S.funds[INTID], first = ms[0] || a.mo, many = ms.length > 1;
@@ -2602,8 +2618,8 @@ function inetReviewDlg() {   /* the month is the first thing to check before int
   var banner = '<div style="border-radius:12px;padding:10px 12px;text-align:center;margin:8px 0;' + (bad ? 'background:var(--soon-bg);color:var(--soon);border:2px solid var(--soon)' : 'background:var(--ok-bg);color:var(--ok)') + '"><span style="font-size:13px">' + (bad ? '⚠ Collecting for ' + (many ? 'more than one month' : 'a month that is not this month') : 'Collecting for') + '</span><b style="font-size:' + (many ? 16 : 19) + 'px;display:block">' + esc(lab) + '</b><span style="font-size:13px">' + esc(tag) + '</span></div>';
   var html = '<h2 style="font-size:18px">Add this cash?</h2>' + banner + '<div style="display:flex;justify-content:space-between;padding:7px 0;border-top:1px solid var(--line);font-size:14px"><span>' + (a.payers || []).length + (((a.payers || []).length === 1) ? ' person' : ' people') + ' · ' + esc(a.wk) + ' shift</span><b>' + money(amt) + '</b></div><div class="muted" style="font-size:14px;border-top:1px solid var(--line);padding:7px 0">' + esc(a.who) + '</div><div class="muted" style="font-size:13px">Stored for internet: ' + money((f && f.bal) || 0) + ' → <b>' + money(r2(((f && f.bal) || 0) + amt)) + '</b></div>';
   var yes = 'Yes, collect ' + money(amt) + ' for ' + (many ? ms.length + ' months' : mkLab(first).split(' ')[0] + (bad ? ' ' + mkLab(first).split(' ')[1] : ''));
-  if (bad) { ucDialog(html, 'Change month', yes, function () { }, acSave); var yb = $('#ucd [data-act=ucd1]'); if (yb) yb.style.cssText = 'margin-top:10px;background:var(--soon);color:#fff'; }
-  else ucDialog(html, yes, 'Change month', acSave, function () { });
+  if (bad) { ucDialog(html, 'Change month', yes, function () { INETUI.mp = AC.mo; acMoSheet(); }, acSave); var yb = $('#ucd [data-act=ucd1]'); if (yb) yb.style.cssText = 'margin-top:10px;background:var(--soon);color:#fff'; }
+  else ucDialog(html, yes, 'Change month', acSave, function () { INETUI.mp = AC.mo; acMoSheet(); });
 }
 function acReview() {
   if (AC && AC.kind === 'internet' && inetOn()) acInetPrep();
@@ -7517,6 +7533,9 @@ document.addEventListener('click', function (e) {
   else if (a === 'inetcolok') { var cp = INETUI.cp; if (cp && inetCtl()) { var pk = cp.months.filter(function (m) { return cp.on[m]; }); AC.oc = AC.oc || {}; if (pk.length) AC.oc[cp.pid] = pk; else delete AC.oc[cp.pid]; INETUI.cp = null; acForm(); } }
   else if (a === 'inettick' && !inetCtl()) { }
   else if (a === 'inettick') { AC.ticks = AC.ticks || {}; if (AC.ticks[id]) delete AC.ticks[id]; else AC.ticks[id] = 1; acForm(); }
+  else if (a === 'acmopick') { INETUI.mp = b.dataset.v; acMoSheet(true); }
+  else if (a === 'acmocan') { var ib = $('#ibg'); if (ib) ib.remove(); acReview(); }
+  else if (a === 'acmouse') { var ib2 = $('#ibg'); if (ib2) ib2.remove(); AC.mo = INETUI.mp || AC.mo; AC.yr = +AC.mo.slice(0, 4); AC.sel = ''; acForm(); acReview(); }
   else if (a === 'acmo') { var am = mkAdd(AC.mo || mkOf(Date.now()), +b.dataset.v); if (am > mkAdd(mkOf(Date.now()), 1)) return toast('You can only collect up to next month'); AC.mo = am; AC.ticks = {}; AC.yr = +AC.mo.slice(0, 4); AC.sel = ''; acForm(); }
   else if (a === 'inetname') inetNameAsk(id);
   else if (a === 'inetlocked') { var lp = (S.people || []).filter(function (x) { return x.id === id; })[0]; toast((lp ? plabel(lp) : 'This person') + ' already paid. To undo it, cancel the entry in History.'); }
