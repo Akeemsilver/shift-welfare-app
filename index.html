@@ -336,7 +336,7 @@ function writeBatch(db) {
   }
   var f = { set: function () { return f; }, update: function () { return f; }, delete: function () { return f; }, commit: function () { return Promise.reject(VIEWERR()); } }; return f;
 }
-var APP_VERSION = '4.59', RULES_VERSION = '2.50';   /* shown in Settings; the deploy zip and the rules file carry the same numbers */
+var APP_VERSION = '4.60', RULES_VERSION = '2.50';   /* shown in Settings; the deploy zip and the rules file carry the same numbers */
 /* ---------- the workplace settings (places/{pid}/config/main); until it is read, Couva's own values are used ---------- */
 var DEFAULT_CFG = {
   shifts: [{ name: 'Black', color: '#14181C' }, { name: 'White', color: '#FFFFFF' }, { name: 'Blue', color: '#1F6FA8' }, { name: 'Red', color: '#C7361F' }],
@@ -4495,7 +4495,7 @@ function tabGroups(imp) {   /* History: everything about one tab in a shift is o
 function tabCancelAsk(key) {
   var tid = String(key).split('~')[0], mine = S.log.filter(function (e) { return e.tab === tid && e.sid === SH().sid; });
   if (!mine.length) return toast('Only a tab from this shift can be cancelled');
-  var tb = tabById(tid); if (tb && (tb.items || []).some(function (i) { return !mine.some(function (e) { return e.id === i.ev; }); })) return toast('This tab has items from an earlier shift. Ask the president.');
+  var tb = tabById(tid); if (tb && (tb.items || []).some(function (i) { var o = S.log.filter(function (e) { return e.id === i.ev; })[0]; return o && o.sid !== SH().sid; })) return toast('This tab has items from an earlier shift. Ask the president.');   /* only an item that really sits in another shift blocks it; one already removed elsewhere does not */
   var f = mine.slice().sort(function (a, b) { return a.t - b.t; })[0], items = mine.filter(function (e) { return e.type === 'sale'; }), cnt = items.reduce(function (a, e) { return a + e.qty; }, 0), amt = items.reduce(function (a, e) { return a + e.amt; }, 0), paid = mine.filter(function (e) { return e.type === 'pay'; }).reduce(function (a, e) { return a + e.amt; }, 0);
   askConfirm('Cancel this tab?', '<b>' + esc(f.crName || plab(f.cr)) + "'s tab</b>" + (cnt ? ' · ' + cnt + (cnt === 1 ? ' item' : ' items') + ' · ' + money(amt) : ' · nothing on it') + '<br><span class="muted">Everything on it is removed: the items go back into the count, the credit is cleared' + (paid ? ', and the ' + money(paid) + ' payment is undone' : '') + '.</span>', 'Yes, cancel the tab', function () { tabCancelGo(key); });
 }
