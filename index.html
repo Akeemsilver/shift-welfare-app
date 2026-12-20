@@ -336,7 +336,7 @@ function writeBatch(db) {
   }
   var f = { set: function () { return f; }, update: function () { return f; }, delete: function () { return f; }, commit: function () { return Promise.reject(VIEWERR()); } }; return f;
 }
-var APP_VERSION = '4.62', RULES_VERSION = '2.50';   /* shown in Settings; the deploy zip and the rules file carry the same numbers */
+var APP_VERSION = '4.63', RULES_VERSION = '2.50';   /* shown in Settings; the deploy zip and the rules file carry the same numbers */
 /* ---------- the workplace settings (places/{pid}/config/main); until it is read, Couva's own values are used ---------- */
 var DEFAULT_CFG = {
   shifts: [{ name: 'Black', color: '#14181C' }, { name: 'White', color: '#FFFFFF' }, { name: 'Blue', color: '#1F6FA8' }, { name: 'Red', color: '#C7361F' }],
@@ -3658,15 +3658,16 @@ function cdetailHtml(pid, docs) {
   }).sort(function (a, b) { return b.t - a.t; });
   return '<h2>' + esc(plabel(p)) + '</h2><div class="muted" style="margin-bottom:10px">' + wsw(p && p.watch) + '</div>' +
     '<div class="card sum"><div class="t"><span>Owes</span><span style="color:' + (bal > 0 ? 'var(--exp)' : 'var(--ok)') + '">' + money(bal) + '</span></div></div>' +
-    (bal > 0 ? '<div class="card"><label>Payment amount</label><input id="pay-amt" type="number" inputmode="decimal" min="0" value="' + bal + '"><button class="btn green block" data-act="paynext" data-id="' + pid + '" style="margin-top:10px">Record payment</button><p class="muted" style="margin-bottom:0">Payments count as cash received this shift.</p></div>' : '') +
-    '<div class="card"><div class="row" style="margin-bottom:8px"><h2 class="grow" style="margin:0">History</h2>' + (inControl() && ev.some(function (e) { return e.cur; }) ? '<button class="btn sec sm" data-act="cmtog" data-id="' + pid + '">' + (CM ? 'Done' : 'Cancel an item') + '</button>' : '') + '</div>' + (CM ? '<div class="cancelbar">Tap Cancel next to the entry to remove.</div>' : '') +
+    (bal > 0 && !CDNOPAY ? '<div class="card"><label>Payment amount</label><input id="pay-amt" type="number" inputmode="decimal" min="0" value="' + bal + '"><button class="btn green block" data-act="paynext" data-id="' + pid + '" style="margin-top:10px">Record payment</button><p class="muted" style="margin-bottom:0">Payments count as cash received this shift.</p></div>' : '') +
+    '<div class="card"><div class="row" style="margin-bottom:8px"><h2 class="grow" style="margin:0">History</h2>' + (inControl() && !CDNOPAY && ev.some(function (e) { return e.cur; }) ? '<button class="btn sec sm" data-act="cmtog" data-id="' + pid + '">' + (CM ? 'Done' : 'Cancel an item') + '</button>' : '') + '</div>' + (CM ? '<div class="cancelbar">Tap Cancel next to the entry to remove.</div>' : '') +
     (ev.length ? '<div class="list">' + ev.map(function (e) {
       return '<div><div class="grow"><b>' + esc(e.txt) + '</b><div class="muted">' + new Date(e.t).toLocaleDateString() + ' ' + hhmm(e.t) + (e.by ? ' · recorded by ' + esc(e.by) : '') + (e.wk ? ' · ' + esc(e.wk) + ' shift' : '') + (e.corr ? ' · correction by ' + esc(e.corr) : '') + '</div></div><b style="color:' + (e.amt < 0 ? 'var(--ok)' : 'var(--ink)') + '">' + (e.amt < 0 ? '−' : '') + money(Math.abs(e.amt)) + '</b>' + (CM && e.cur ? '<button class="btn red sm" data-act="cancelask" data-id="' + e.id + '">Cancel</button>' : '') + '</div>';
     }).join('') + '</div>' : '<div class="muted">No history.</div>') + '</div><button class="btn sec block" data-act="close">Close</button>';
 }
-function cdetail(pid) {
+var CDNOPAY = false;
+function cdetail(pid, np) {
   if (!party(pid)) return;
-  CM = false; var ids = partyIds(pid).slice(0, 30);
+  CDNOPAY = !!np; CM = false; var ids = partyIds(pid).slice(0, 30);
   liveModal(query(col('events'), where('person', 'in', ids)), function (docs) { return cdetailHtml(pid, docs); }, pid);
 }
 
@@ -3718,7 +3719,7 @@ function soldCard(rows, title, sub) {
   return '<div class="card"><h2>' + (title || 'Sold this shift') + '</h2>' + (sub ? '<div class="muted" style="margin:-4px 0 6px">' + sub + '</div>' : '') + out + '<div class="muted" style="margin-top:6px">Was = what you received at the last handover. Added = from the cage or bought. Cash = sold for cash (not on credit).</div></div>';
 }
 /* who owes and which shifts still owe a shortage: listed on the handover, a snapshot made when it is handed over */
-function owingList() { return owing().map(function (x) { return { label: plabelNo(x.p), bal: r2(x.bal) }; }).sort(function (a, b) { return b.bal - a.bal; }); }
+function owingList() { return owing().map(function (x) { return { id: x.p.id, label: plabelNo(x.p), bal: r2(x.bal) }; }).sort(function (a, b) { return b.bal - a.bal; }); }
 function offLinks() {   /* every cash-over payment with the handover it paid and the handover whose cash over it used (older ones are matched oldest first) */
   var used = { s: {}, o: {} }, out = [], docs = S.shAll || [];
   var pick = function (wk, over, before) {
@@ -3794,7 +3795,7 @@ function handoverLists(ow, sl, live, tabs) {   /* undefined = an older handover 
     h += '<p class="flab">Shortages · by shift</p>' + sl.map(function (x) { return '<div><span>' + wsw(x.wk) + (x.short || x.repaid ? '<div class="muted">short ' + money(x.short) + ' · repaid ' + money(x.repaid) + '</div>' : '') + '</span><b style="color:' + (x.owed > 0 ? 'var(--exp)' : 'var(--ok)') + '">' + money(x.owed) + '</b></div>'; }).join('') + '<div class="t"><span>Total shortages</span><span style="color:' + (st > 0 ? 'var(--exp)' : 'var(--ok)') + '">' + money(st) + '</span></div>';
   }
   if (Array.isArray(ow)) {
-    h += '<p class="flab" style="margin-top:14px">Credit · people who owe</p>' + (ow.length ? ow.map(function (x) { return '<div><span>' + esc(x.label) + '</span><b style="color:var(--exp)">' + money(x.bal) + '</b></div>'; }).join('') + '<div class="t"><span>Total credit</span><span style="color:var(--exp)">' + money(ow.reduce(function (a, x) { return a + x.bal; }, 0)) + '</span></div>' : '<div class="muted">Nobody owes anything on credit.</div>');
+    h += '<p class="flab" style="margin-top:14px">Credit · people who owe</p>' + (ow.length ? ow.map(function (x) { return '<div' + (x.id ? ' data-act="cdetail" data-id="' + esc(x.id) + '" data-np="' + (live ? '' : '1') + '" style="cursor:pointer"' : '') + '><span>' + esc(x.label) + (x.id ? ' <span class="muted">›</span>' : '') + '</span><b style="color:var(--exp)">' + money(x.bal) + '</b></div>'; }).join('') + '<div class="t"><span>Total credit</span><span style="color:var(--exp)">' + money(ow.reduce(function (a, x) { return a + x.bal; }, 0)) + '</span></div>' : '<div class="muted">Nobody owes anything on credit.</div>');
   }
   if (Array.isArray(tabs) && tabs.length) h += '<p class="flab" style="margin-top:14px">Open tabs · ' + tabs.length + ' · ' + money(r2(tabs.reduce(function (a, x) { return a + x.total; }, 0))) + '</p>' + tabs.map(function (x) { return '<div><span>' + esc(x.name) + (x.wk ? ' ' + wsw(x.wk) : '') + '<div class="muted">' + x.n + (x.n === 1 ? ' item' : ' items') + ' · ' + (x.noSign ? '⚠ left without signing' + (x.why ? ': ' + esc(x.why) : '') : 'not signed yet') + '</div></span><b style="color:var(--exp)">' + money(x.total) + '</b></div>'; }).join('') + (live ? '<div class="muted" style="margin-top:6px">These are still owed. The next shift carries on with them from the Credit page (Open tabs).</div>' : '');
   return h + '</div>';
@@ -3806,9 +3807,10 @@ function creditCard(t) {
 var HT = 'fridge';
 /* ---------- the giver's Handover tab: one line of checks, a slim row of tools, two stock lists whose rows open to show what changed ---------- */
 var HOPEN = {}, HOALL = false;
-function hoUnc(rows) { return rows.filter(function (r) { return !r.counted && (r.stock > 0 || r.cage > 0); }); }
+function hoGrp(r) { var it = S.items.filter(function (i) { return i.id === r.id; })[0]; return isGrp(it); }   /* a group is only cases in storage: it is ticked in the Storage list, never counted in the fridge */
+function hoUnc(rows) { return rows.filter(function (r) { return !r.counted && (r.stock > 0 || r.cage > 0) && !hoGrp(r); }); }
 function hoChecks(rows, counted) {
-  var sh = SH(), locked = sh.mode === 'locked', unc = hoUnc(rows).length, tot = rows.filter(function (r) { return r.stock > 0 || r.cage > 0; }).length, chip = function (on, txt, v) { return '<span class="hochip ' + (on ? 'ok' : 'no') + '" data-act="hochip" data-v="' + v + '">' + (on ? '✓ ' : '✗ ') + txt + '</span>'; };
+  var sh = SH(), locked = sh.mode === 'locked', unc = hoUnc(rows).length, tot = rows.filter(function (r) { return (r.stock > 0 || r.cage > 0) && !hoGrp(r); }).length, chip = function (on, txt, v) { return '<span class="hochip ' + (on ? 'ok' : 'no') + '" data-act="hochip" data-v="' + v + '">' + (on ? '✓ ' : '✗ ') + txt + '</span>'; };
   return '<div class="hochk">' + chip(counted !== null, 'Cash', 'cash') + (locked ? '<span class="hochip ok">✓ Locked</span>' : chip(tosList().length > 0, 'Who to', 'who')) + chip(!!(M && M.signature), 'Signed', 'sig') + (unc ? '<span class="hochip wn" data-act="hochip" data-v="items">Counted ' + (tot - unc) + '/' + tot + '</span>' : '<span class="hochip ok">✓ Counted' + (tot ? ' ' + tot + '/' + tot : '') + '</span>') + '</div>';
 }
 function hoSlim() { return '<div class="hoslim">' + (inControl() ? '<button data-act="swopen">🔁 Switch operator</button>' : '') + '<button data-act="hovlist">📄 Previous handover</button></div>'; }
@@ -4392,12 +4394,19 @@ function stoBoxHtml(list, cash) {   /* 'Of this $605: $540 is stored for the Int
 function notesCardsHtml(evs, rows) {   /* credit, spoiled and goodwill of the shift, each with its own card so none can be missed. From the entries when they are loaded (names, reasons, cost); otherwise from the item totals a handover kept */
   var nm = function (e) { return esc(e.name || ''); }, q = function (n) { return n + ' × '; }, cards = '';
   var card = function (cls, title, right, lines, note) { return lines.length ? '<div class="card nts ' + cls + '"><div class="nh"><b>' + title + '</b><b style="color:var(--' + (cls === 'cr' ? 'soon' : cls === 'sp' ? 'exp' : 'ok') + ')">' + right + '</b></div>' + lines.map(function (l) { return '<div class="nl"><span>' + l[0] + (l[1] ? '<small>' + l[1] + '</small>' : '') + '</span><b>' + l[2] + '</b></div>'; }).join('') + '<div class="nf">' + note + '</div></div>' : ''; };
-  var cr = [], sp = [], gw = [], crT = 0, spT = 0, spN = 0, gwT = 0, gwN = 0, crN = 0;
+  var CRP = {}, CRO = [], PAYS = {}, cr = [], sp = [], gw = [], crT = 0, spT = 0, spN = 0, gwT = 0, gwN = 0, crN = 0;
   if (evs && evs.length) {
     evs.slice().sort(function (a, b) { return a.t - b.t; }).forEach(function (e) {
-      if (e.type === 'cnote' || (e.type === 'sale' && e.cr)) { var who = e.crName || plab(e.cr || e.person || ''); cr.push([q(e.qty) + nm(e), 'to ' + esc(who), money(e.amt)]); crT = r2(crT + e.amt); crN += e.qty; }
+      if (e.type === 'cnote' || (e.type === 'sale' && e.cr)) { var who = e.crName || plab(e.cr || e.person || ''); var pk = rootOf(e.cr || e.person || ''); if (!CRP[pk]) { CRP[pk] = { who: who, lines: [], took: 0, paid: 0 }; CRO.push(pk); } CRP[pk].lines.push([q(e.qty) + nm(e), 'to ' + esc(who), money(e.amt)]); CRP[pk].took = r2(CRP[pk].took + e.amt); crN += e.qty; }
+      else if (e.type === 'pay') { var pk2 = rootOf(e.person || e.cr || ''); PAYS[pk2] = r2((PAYS[pk2] || 0) + (e.amt || 0)); }
       else if (e.type === 'snote' || e.type === 'spoil') { sp.push([nm(e), e.type === 'spoil' ? 'taken out of the fridge as spoiled' : 'spoiled note', String(e.qty)]); spT = r2(spT + (e.cogs || 0)); spN += e.qty; }
       else if (e.type === 'gnote') { gw.push([q(e.qty) + nm(e), esc(e.note || '') + (e.gwTo ? ' · given to ' + esc(e.gwTo) : ''), money(e.cogs || 0)]); gwT = r2(gwT + (e.cogs || 0)); gwN += e.qty; }
+    });
+    /* the handover lists what is still owing: someone who paid it all back before the handover is left out; someone who paid part shows what they took, what they paid and what they owe */
+    CRO.forEach(function (k) {
+      var p = CRP[k], owe = k ? balance(k) : p.took; if (k && owe <= 0.004) return;
+      p.lines.forEach(function (l) { cr.push(l); }); crT = r2(crT + p.took);
+      if ((PAYS[k] || 0) > 0.004) cr.push(['Paid back by ' + esc(p.who) + ' · ' + money(PAYS[k]), 'took ' + money(p.took) + ' · still owes', money(owe)]);
     });
     var by = {}; sp.forEach(function (l) { var k = l[0] + '|' + l[1]; if (!by[k]) by[k] = [l[0], l[1], 0]; by[k][2] += +l[2]; }); sp = Object.keys(by).map(function (k) { return [by[k][0], by[k][1], String(by[k][2])]; });
   } else if (rows && rows.length) {
@@ -4407,7 +4416,6 @@ function notesCardsHtml(evs, rows) {   /* credit, spoiled and goodwill of the sh
       if (r.gwQ) { gw.push([q(r.gwQ) + esc(r.name), '', String(r.gwQ)]); gwN += r.gwQ; }
     });
   }
-  cards += card('cr', '💳 On credit this shift', money(crT), cr, 'Not cash. Still owed.');
   cards += card('sp', '🗑 Spoiled this shift', spN + (spN === 1 ? ' item' : ' items') + (spT > 0 ? ' · ' + money(spT) : ''), sp, spT > 0 ? 'Loss at cost. Not sold, no money.' : 'Not sold, no money.');
   cards += card('gw', '🎁 Goodwill this shift', gwN + (gwN === 1 ? ' item' : ' items') + (gwT > 0 ? ' · ' + money(gwT) : ''), gw, 'Given free. Not a sale, not spoiled, not a shortage.');
   return cards;
@@ -7964,7 +7972,7 @@ document.addEventListener('click', function (e) {
   else if (a === 'lnq') { $('#ln-amt').value = b.dataset.v; }
   else if (a === 'loannext') loanNext(id);
   else if (a === 'chooseto') openPicker('to');
-  else if (a === 'cdetail') cdetail(id);
+  else if (a === 'cdetail') cdetail(id, b.dataset.np);
   else if (a === 'paynext') {
     var amt = num($('#pay-amt').value), bal = balance(id); if (amt <= 0) return toast('Enter an amount');
     askConfirm('Record payment?', '<b>' + money(amt) + '</b> received from <b>' + esc(plab(id)) + '</b>' + (amt > bal + 0.001 ? '<br><b style="color:var(--exp)">That is more than they owe (' + money(bal) + ').</b>' : '<br><span class="muted">They will owe ' + money(bal - amt) + '.</span>'), 'Yes, record ' + money(amt), function () {
