@@ -336,7 +336,7 @@ function writeBatch(db) {
   }
   var f = { set: function () { return f; }, update: function () { return f; }, delete: function () { return f; }, commit: function () { return Promise.reject(VIEWERR()); } }; return f;
 }
-var APP_VERSION = '4.64', RULES_VERSION = '2.50';   /* shown in Settings; the deploy zip and the rules file carry the same numbers */
+var APP_VERSION = '4.65', RULES_VERSION = '2.50';   /* shown in Settings; the deploy zip and the rules file carry the same numbers */
 /* ---------- the workplace settings (places/{pid}/config/main); until it is read, Couva's own values are used ---------- */
 var DEFAULT_CFG = {
   shifts: [{ name: 'Black', color: '#14181C' }, { name: 'White', color: '#FFFFFF' }, { name: 'Blue', color: '#1F6FA8' }, { name: 'Red', color: '#C7361F' }],
@@ -1915,13 +1915,13 @@ function breakdown(t, c, label) {
 function expenseCard(t, c, rows) {   /* money spent, kept apart from the profit: every cash use with its reason */
   var listed = r2(rows.reduce(function (a, x) { return a + x.amt; }, 0)), rest = r2((t.exp || 0) - listed);
   var line = function (x) { return '<div style="display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid var(--line)"><span style="min-width:0"><b style="font-weight:600">' + esc(x.why) + '</b><div class="muted">' + new Date(x.t).toLocaleDateString([], { day: 'numeric', month: 'short' }) + ' ' + hhmm(x.t) + (x.who ? ' · ' + esc(x.who) : '') + '</div></span><b style="white-space:nowrap">' + (x.amt < 0 ? '+ ' : '− ') + money(Math.abs(x.amt)) + '</b></div>'; };
-  var h = '<div class="card pl"><h2>Other expenses</h2><div class="muted" style="margin:-4px 0 6px">Cash spent on things that are not stock. It does not touch the profit from selling or any shift.</div>';
+  var h = '<div class="card pl"><h2>Money spent (not stock)</h2><div class="muted" style="margin:-4px 0 6px">Cash spent on things that are not stock. It does not touch the profit from selling or any shift.</div>';
   h += rows.length ? rows.map(line).join('') : (c.spent > 0.004 ? '' : '<div class="muted">No cash was used.</div>');
   if (rest > 0.004) h += line({ t: Date.now(), why: 'Other cash used', amt: rest, who: '' }).replace(/<div class="muted">[^<]*<\/div>/, '<div class="muted">older entries</div>');
   if (t.wo > 0.004) h += '<div style="display:flex;justify-content:space-between;padding:7px 0;border-top:1px solid var(--line)"><span><b style="font-weight:600">Change not kept (purchases)</b></span><b>− ' + money(t.wo) + '</b></div>';
   h += '<div class="t" style="margin-top:6px"><span>Total expenses</span><span>' + mn(c.spent) + '</span></div>';
   if (STORED > 0.004) h += '<div class="muted" style="padding:6px 0">Internet paid from the stored money: ' + money(STORED) + '. Not an expense: that money was set aside for it.</div>';
-  h += '<div><b>' + (c.net < 0 ? 'Shortfall after expenses' : 'Surplus after expenses') + '</b><b class="big ' + (c.net < 0 ? 'bad' : 'good') + '">' + pm(c.net) + '</b></div></div>';
+  h += '<div><b>' + 'Left after spending' + '</b><b class="big ' + (c.net < 0 ? 'bad' : 'good') + '">' + pm(c.net) + '</b></div></div>';
   return h;
 }
 function unpaidCard(t, c, scope) {
