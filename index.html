@@ -336,7 +336,7 @@ function writeBatch(db) {
   }
   var f = { set: function () { return f; }, update: function () { return f; }, delete: function () { return f; }, commit: function () { return Promise.reject(VIEWERR()); } }; return f;
 }
-var APP_VERSION = '4.65', RULES_VERSION = '2.50';   /* shown in Settings; the deploy zip and the rules file carry the same numbers */
+var APP_VERSION = '4.66', RULES_VERSION = '2.50';   /* shown in Settings; the deploy zip and the rules file carry the same numbers */
 /* ---------- the workplace settings (places/{pid}/config/main); until it is read, Couva's own values are used ---------- */
 var DEFAULT_CFG = {
   shifts: [{ name: 'Black', color: '#14181C' }, { name: 'White', color: '#FFFFFF' }, { name: 'Blue', color: '#1F6FA8' }, { name: 'Red', color: '#C7361F' }],
@@ -2121,7 +2121,7 @@ function profitDay(day, docs, evs) {
 function profitMonth(mo, docs, prevDocs, evs) {
   var t = sumDocs(docs), c = calc(t), pt = sumDocs(prevDocs), pc = calc(pt), W = WATCHES, owed = owedByWatch();
   var wrow = function (w) { var x = t.by[w] || {}; return { w: w, sales: x.sales || 0, profit: t.ncSales > 0.004 ? null : calc(Object.assign({ sales: 0, cogs: 0, spoil: 0, short: 0, cshort: 0, exp: 0, cr: 0, ln: 0, pd: 0, sedit: 0, wo: 0 }, x)).profit, owed: owed[w] || 0, short: (x.short || 0) + (x.cshort || 0) }; };
-  var rows = W.map(wrow), mo1 = Math.max.apply(null, rows.map(function (r) { return r.owed; })), ms = Math.max.apply(null, rows.map(function (r) { return r.short; }));
+  var rows = W.map(wrow), mo1 = Math.max.apply(null, rows.map(function (r) { return r.owed; }));
   var cmp = prevDocs.length && Math.abs(pc.profit) >= 100 ? (c.profit >= pc.profit ? '▲ ' : '▼ ') + Math.abs(Math.round((c.profit - pc.profit) / Math.abs(pc.profit) * 1000) / 10) + '% vs last month (' + pm(pc.profit) + ')' : '';
   var days = docs.slice().sort(function (a, b) { return a.id < b.id ? 1 : -1; }).map(function (d) { return { id: d.id, v: calc(sumDocs([d])).profit }; }), mx = Math.max.apply(null, days.map(function (d) { return Math.abs(d.v); }).concat([1]));
   var lbl = mo.toLocaleDateString([], { month: 'long', year: 'numeric' }) + (PF.off === 0 ? ' (to date)' : '');
@@ -2129,10 +2129,10 @@ function profitMonth(mo, docs, prevDocs, evs) {
     pfTile(t, c, cmp) + ncNote(t) +
     breakdown(t, c, mo.toLocaleDateString([], { month: 'long' }) + (PF.off === 0 ? ' so far' : '')) + expenseCard(t, c, spendRows(evs, dkey(mo).slice(0, 7) + '-01', dkey(mo).slice(0, 7) + '-31')) +
     '<div class="card pl"><div><span>Unpaid credit + loans added this month</span><b class="' + (c.unpaid > 0 ? 'bad' : '') + '">' + pm(c.unpaid) + '</b></div><div><b>Profit if that is never paid</b><b class="big">' + pm(c.ifNever) + '</b></div></div>' +
-    '<div class="card"><h2>By watch</h2><table style="font-size:12px"><tr><th>Watch</th><th>Sales</th><th>Profit</th><th>Owed now</th><th>Short</th></tr>' + rows.map(function (r) {
-      return '<tr><td>' + wsw(r.w) + '</td><td>' + money(r.sales) + '</td><td>' + (r.profit === null ? '–' : pm(r.profit)) + '</td><td' + (r.owed > 0 && r.owed === mo1 ? ' class="bad"><b>' : '>') + money(r.owed) + (r.owed > 0 && r.owed === mo1 ? '</b>' : '') + '</td><td' + (r.short > 0 && r.short === ms ? ' class="bad"><b>' : '>') + money(r.short) + (r.short > 0 && r.short === ms ? '</b>' : '') + '</td></tr>';
-    }).join('') + '<tr><td><span class="sw None">Saved names</span></td><td>–</td><td>–</td><td>' + money(owed.Saved) + '</td><td>–</td></tr><tr class="tot"><td>Total</td><td>' + money(t.sales) + '</td><td>' + pm(c.profit) + '</td><td>' + money(Object.keys(owed).reduce(function (a, k) { return a + owed[k]; }, 0)) + '</td><td>' + money(t.short + t.cshort) + '</td></tr></table>' +
-    '<p class="muted" style="margin:8px 0 0"><b>Owed now</b>: what people of that watch owe today (credit + cash loans). <b>Short</b>: cash and items counted short at that watch\'s handovers. Highest in red.</p></div>' +
+    '<div class="card"><h2>By watch</h2><table style="font-size:12px"><tr><th>Watch</th><th>Sales</th><th>Profit</th><th>Owed now</th></tr>' + rows.map(function (r) {
+      return '<tr><td>' + wsw(r.w) + '</td><td>' + money(r.sales) + '</td><td>' + (r.profit === null ? '–' : pm(r.profit)) + '</td><td' + (r.owed > 0 && r.owed === mo1 ? ' class="bad"><b>' : '>') + money(r.owed) + (r.owed > 0 && r.owed === mo1 ? '</b>' : '') + '</td></tr>';
+    }).join('') + '<tr><td><span class="sw None">Saved names</span></td><td>–</td><td>–</td><td>' + money(owed.Saved) + '</td></tr><tr class="tot"><td>Total</td><td>' + money(t.sales) + '</td><td>' + pm(c.profit) + '</td><td>' + money(Object.keys(owed).reduce(function (a, k) { return a + owed[k]; }, 0)) + '</td></tr></table>' +
+    '<p class="muted" style="margin:8px 0 0"><b>Owed now</b>: what people of that watch owe today (credit + cash loans). Highest in red.</p></div>' +
     '<div class="card"><h2>Day by day</h2>' + (days.length ? days.map(function (d) { return '<div style="padding:6px 0;border-top:1px solid var(--line)"><div class="row"><span class="grow">' + new Date(d.id + 'T12:00:00').toLocaleDateString([], { weekday: 'short', day: 'numeric' }) + '</span><b class="' + (d.v < 0 ? 'bad' : 'good') + '">' + pm(d.v) + '</b></div><div style="margin-top:4px"><div class="bar ' + (d.v < 0 ? 'neg' : '') + '" style="width:' + Math.max(3, Math.round(Math.abs(d.v) / mx * 100)) + '%"></div></div></div>'; }).join('') : '<div class="muted">No sales recorded this month yet.</div>') + '<p class="muted" style="margin:8px 0 0">Daily totals are kept permanently, so older months stay available.</p></div>' +
     '<button class="btn sec block" data-act="close">Close</button>';
 }
