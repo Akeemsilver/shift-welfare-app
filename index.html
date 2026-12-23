@@ -336,7 +336,7 @@ function writeBatch(db) {
   }
   var f = { set: function () { return f; }, update: function () { return f; }, delete: function () { return f; }, commit: function () { return Promise.reject(VIEWERR()); } }; return f;
 }
-var APP_VERSION = '4.66', RULES_VERSION = '2.50';   /* shown in Settings; the deploy zip and the rules file carry the same numbers */
+var APP_VERSION = '4.67', RULES_VERSION = '2.50';   /* shown in Settings; the deploy zip and the rules file carry the same numbers */
 /* ---------- the workplace settings (places/{pid}/config/main); until it is read, Couva's own values are used ---------- */
 var DEFAULT_CFG = {
   shifts: [{ name: 'Black', color: '#14181C' }, { name: 'White', color: '#FFFFFF' }, { name: 'Blue', color: '#1F6FA8' }, { name: 'Red', color: '#C7361F' }],
@@ -5395,7 +5395,7 @@ function accessModal() {
   var link = location.origin + location.pathname;
   var rows = S.members.slice().sort(function (a, b) { return (plabel(person(a.personId)) || 'zzz').localeCompare(plabel(person(b.personId)) || 'zzz'); }).map(function (m) {
     var p = person(m.personId);
-    return '<div data-act="medit" data-id="' + esc(m.email) + '"><div class="grow"><b>' + (p ? esc(plabel(p)) : 'Not linked to a name yet') + '</b>' + (p && p.watch ? '<div class="muted">' + esc(p.watch) + ' watch</div>' : '') + '</div><span class="pill ' + (roleShown(m) === 'user' ? '' : 'low') + '">' + esc(roleLabel(roleShown(m))) + '</span></div>';
+    return '<div data-act="medit" data-id="' + esc(m.email) + '"><div class="grow"><b>' + (p ? esc(plabel(p)) : 'Not linked to a name yet') + '</b>' + (p && p.watch ? '<div class="muted">' + esc(p.watch) + ' watch</div>' : '') + (isPres() ? '<div class="muted" style="font-size:12px;word-break:break-all"><span class="myem">' + esc(m.email) + '</span></div>' : '') + '</div><span class="pill ' + (roleShown(m) === 'user' ? '' : 'low') + '">' + esc(roleLabel(roleShown(m))) + '</span></div>';
   }).join('');
   modal('<h2>Access (' + (memberLimit() ? memberCount() + ' of ' + memberLimit() : S.members.length) + ')</h2><div class="card"><label>App link to share</label><div class="row"><input readonly value="' + esc(link) + '" style="font-size:12px"><button class="btn sm" data-act="copylink">Copy</button></div><p class="muted" style="margin-bottom:0">Invited people get a sign-in email straight away. They open the link on their phone and enter their email.</p></div>' + reqListHtml() + (canAdmin() ? '<button class="btn block" data-act="medit" data-id="" style="margin-bottom:10px">+ Invite someone</button>' : '') + '<div class="list">' + (rows || '<div class="empty">Nobody yet.</div>') + '</div><button class="btn sec block" data-act="settings" style="margin-top:10px">Back</button>'); REFRESH = accessModal;
 }
@@ -5409,7 +5409,7 @@ function medit(email) {
   PE = { person: m.personId };
   var pcur = person(m.personId);
   modal('<h2>' + (email ? 'Edit access' : 'Invite someone') + '</h2><div class="card"><label>This person is</label>' +
-    '<div class="row f"><div class="grow"><b id="mb-pl">' + (pcur ? esc(plabel(pcur)) : 'Not chosen') + '</b></div>' + (locked ? '' : '<button class="btn sec sm" data-act="mbperson">Choose name</button>') + '</div><div id="mb-pk"></div>' +
+    '<div class="row f"><div class="grow"><b id="mb-pl">' + (pcur ? esc(plabel(pcur)) : 'Not chosen') + '</b>' + (email && isPres() ? '<div class="muted" style="font-size:12px;word-break:break-all">Signs in with <span class="myem">' + esc(m.email) + '</span></div>' : '') + '</div>' + (locked ? '' : '<button class="btn sec sm" data-act="mbperson">Choose name</button>') + '</div><div id="mb-pk"></div>' +
     (email ? '<input id="mb-email" type="hidden" value="' + esc(m.email) + '">' : '<div class="f"><label>Email of the person to invite</label><input id="mb-email" type="email" value="" placeholder="name@example.com"></div>') +
     '<div class="f"><label>Role</label><input type="hidden" id="mb-role" value="' + esc(m.role) + '"><div class="seg" style="grid-template-columns:repeat(' + roles.length + ',1fr)">' + roles.map(function (r) { return '<button type="button" data-act="mbrolep" data-v="' + r[0] + '"' + (locked || email === PRESIDENT ? ' disabled' : '') + ' class="' + (r[0] === m.role ? 'on' : '') + '">' + r[1] + '</button>'; }).join('') + '</div></div></div>' +
     (locked ? '<p class="muted">You cannot change this person.</p>' : '<button class="btn block" data-act="mbsave" data-id="' + esc(email) + '">' + (email ? 'Save' : 'Invite &amp; send email') + '</button>') +
