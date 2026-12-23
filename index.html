@@ -317,7 +317,7 @@ input[type=number]::-webkit-outer-spin-button,input[type=number]::-webkit-inner-
 import { firebaseConfig, president } from './firebase-config.js';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import { getAuth, connectAuthEmulator, isSignInWithEmailLink, sendSignInLinkToEmail, signInWithEmailLink, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendEmailVerification, applyActionCode, sendPasswordResetEmail, updatePassword, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, memoryLocalCache, connectFirestoreEmulator, doc, collection, onSnapshot, getDoc, getDocs, setDoc as _setDoc, updateDoc as _updateDoc, deleteDoc as _deleteDoc, writeBatch as _writeBatch, increment, Timestamp, query, where, orderBy, getCountFromServer, limit, startAfter, deleteField, enableNetwork, disableNetwork } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, memoryLocalCache, connectFirestoreEmulator, doc, collection, onSnapshot, getDoc, getDocs, setDoc as _setDoc, updateDoc as _updateDoc, deleteDoc as _deleteDoc, writeBatch as _writeBatch, increment, Timestamp, serverTimestamp, query, where, orderBy, getCountFromServer, limit, startAfter, deleteField, enableNetwork, disableNetwork } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
 /* the owner looking inside someone else's workplace can read everything and write nothing: every write goes through these */
 var OWNERVIEW = false;
@@ -336,7 +336,7 @@ function writeBatch(db) {
   }
   var f = { set: function () { return f; }, update: function () { return f; }, delete: function () { return f; }, commit: function () { return Promise.reject(VIEWERR()); } }; return f;
 }
-var APP_VERSION = '4.67', RULES_VERSION = '2.50';   /* shown in Settings; the deploy zip and the rules file carry the same numbers */
+var APP_VERSION = '4.68', RULES_VERSION = '2.51';   /* shown in Settings; the deploy zip and the rules file carry the same numbers */
 /* ---------- the workplace settings (places/{pid}/config/main); until it is read, Couva's own values are used ---------- */
 var DEFAULT_CFG = {
   shifts: [{ name: 'Black', color: '#14181C' }, { name: 'White', color: '#FFFFFF' }, { name: 'Blue', color: '#1F6FA8' }, { name: 'Red', color: '#C7361F' }],
@@ -2479,6 +2479,7 @@ function alInfo() {   /* handover mistakes that are only for information, or wai
 function alNotice(n, old) {
   var nw = !old, when = alTime(n.at);
   if (n.kind === 'offset') return alCard('✓', 'b', n.role === 'to' ? 'Your ' + esc(n.to) + ' shift shortage was cleared' : 'Your ' + esc(n.from) + ' shift cash over was used', money(n.amount) + (n.role === 'to' ? ' cleared with ' + esc(n.from) + ' shift cash over' : ' of your cash over cleared ' + esc(n.to) + ' shift\'s shortage') + ' · by ' + esc(n.byName || 'an admin') + ' · ' + when + '.');
+  if (n.kind === 'takeover') return alCard('🛡', 'a', esc(n.byName || 'A member') + ' took control from ' + esc(n.fromName || 'the operator'), 'Reason: ' + esc(n.why || '') + ' · ' + when + '. It is also in History.');
   if (n.kind === 'shiftfix') return alCard('✎', 'b', 'Your shift was corrected to ' + esc(n.wk), 'The ' + esc(n.byName || 'president') + ' changed ' + esc(n.from || '') + ' → ' + esc(n.wk) + ' · ' + when + '. Your entries, handovers and day totals now say ' + esc(n.wk) + '. Cash, stock and counts are unchanged.');
   if (n.kind === 'shiftchg') return n.self ? alCard('👤', 'a', 'Your shift was changed to ' + esc(n.to || 'no shift'), esc(n.from || 'no shift') + ' → ' + esc(n.to || 'no shift') + ' · by ' + esc(n.byName || 'an admin') + ' · ' + when + '. From now on you are counted as ' + esc(n.to || 'no shift') + '. Earlier entries and handovers stay ' + esc(n.from || 'as they were') + '.') : alCard('👤', 'b', esc(n.name || 'Someone') + ' moved to ' + esc(n.to || 'no shift'), esc(n.from || 'no shift') + ' → ' + esc(n.to || 'no shift') + ' · by ' + esc(n.byName || 'an admin') + ' · ' + when + '. Earlier handovers are not changed.');
   if (n.kind === 'pmove') return alCard('👤', 'a', esc(n.who || 'Someone') + ' moved a person to another shift', esc(n.what || '') + ' · ' + when);
@@ -4092,10 +4093,15 @@ function hoResult() {   /* after you hand over: what the next person found when 
 }
 function hoWait(t) { var m = Math.max(0, Math.round((Date.now() - (t || Date.now())) / 60000)); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + (m % 60) + ' min'; }
 function banner() {
-  var st = S.state; if (!st || inControl() || OWNERVIEW) return '';
+  var st = S.state; if (!st || OWNERVIEW) return '';
+  var lost = tcLostHtml(); if (inControl()) return lost;
   var h = S.hand, box = function (title, body, btns) { return '<div class="card" style="background:var(--soon-bg)"><b>' + title + '</b><div class="muted" style="margin:4px 0 ' + (btns ? '10' : '0') + 'px">' + body + '</div>' + (btns || '') + '</div>'; };
-  var tc = (isPres() || (canAdmin() && st.controlEmail)) ? '<button class="btn red sm" data-act="tcask">🛡 Take control</button>' : '';
-  if (st.controlEmail) return sysBox() + hoResult() + '<div class="card vothin"><span class="grow">🔒 <b>View only</b> · ' + esc(st.controlName || st.controlEmail) + ' is in control</span>' + tc + '</div>';
+  var tc = (isPres() || (canAdmin() && st.controlEmail) || tcSame()) ? '<button class="btn red sm" data-act="tcask">🛡 Take control</button>' : '';
+  if (st.controlEmail) {
+    var cm = S.members.filter(function (x) { return x.email === st.controlEmail; })[0], mine = M && M.personId;
+    if (cm && mine && cm.personId === mine && st.controlEmail !== EMAIL) return lost + sysBox() + hoResult() + '<div class="card" style="background:var(--exp-bg);border-left:3px solid var(--exp)"><b style="color:var(--exp)">⚠ Control was given to your other login</b><div style="margin:4px 0 0">You have two logins. Sign in with your other one to use the app, or ask someone on your shift to take control for you.</div>' + (tc ? '<div style="margin-top:8px">' + tc + '</div>' : '') + '</div>';
+    return lost + sysBox() + hoResult() + '<div class="card vothin"><span class="grow">🔒 <b>View only</b> · ' + esc(st.controlName || st.controlEmail) + ' is in control</span>' + tc + '</div>';
+  }
   if (h && h.status === 'open') {
     var wt = hoWait(h.at), who = esc(hnl(h.fromName, h.fromEmail)), tos = esc((h.toLabels || []).join(', ')), at = hhmm(h.at), late = Date.now() - h.at > 36e5;
     var steps = '<div class="hosteps"><div class="d"><i>✓</i>Handed over<br>' + at + '</div><div class="n"><i>2</i>Waiting<br>to be taken</div><div><i>3</i>Counted</div></div>';
@@ -5395,7 +5401,7 @@ function accessModal() {
   var link = location.origin + location.pathname;
   var rows = S.members.slice().sort(function (a, b) { return (plabel(person(a.personId)) || 'zzz').localeCompare(plabel(person(b.personId)) || 'zzz'); }).map(function (m) {
     var p = person(m.personId);
-    return '<div data-act="medit" data-id="' + esc(m.email) + '"><div class="grow"><b>' + (p ? esc(plabel(p)) : 'Not linked to a name yet') + '</b>' + (p && p.watch ? '<div class="muted">' + esc(p.watch) + ' watch</div>' : '') + (isPres() ? '<div class="muted" style="font-size:12px;word-break:break-all"><span class="myem">' + esc(m.email) + '</span></div>' : '') + '</div><span class="pill ' + (roleShown(m) === 'user' ? '' : 'low') + '">' + esc(roleLabel(roleShown(m))) + '</span></div>';
+    return '<div data-act="medit" data-id="' + esc(m.email) + '"><div class="grow"><b>' + (p ? esc(plabel(p)) : 'Not linked to a name yet') + '</b>' + (p && p.watch ? '<div class="muted">' + esc(p.watch) + ' watch</div>' : '') + (isPres() ? '<div class="muted" style="font-size:12px;word-break:break-all"><span class="myem">' + esc(m.email) + '</span></div>' : '') + (m.personId && S.members.filter(function (x) { return x.personId === m.personId; }).length > 1 ? '<div style="font-size:12px;color:var(--exp);font-weight:700">⚠ 2 logins for this name</div>' : '') + '</div><span class="pill ' + (roleShown(m) === 'user' ? '' : 'low') + '">' + esc(roleLabel(roleShown(m))) + '</span></div>';
   }).join('');
   modal('<h2>Access (' + (memberLimit() ? memberCount() + ' of ' + memberLimit() : S.members.length) + ')</h2><div class="card"><label>App link to share</label><div class="row"><input readonly value="' + esc(link) + '" style="font-size:12px"><button class="btn sm" data-act="copylink">Copy</button></div><p class="muted" style="margin-bottom:0">Invited people get a sign-in email straight away. They open the link on their phone and enter their email.</p></div>' + reqListHtml() + (canAdmin() ? '<button class="btn block" data-act="medit" data-id="" style="margin-bottom:10px">+ Invite someone</button>' : '') + '<div class="list">' + (rows || '<div class="empty">Nobody yet.</div>') + '</div><button class="btn sec block" data-act="settings" style="margin-top:10px">Back</button>'); REFRESH = accessModal;
 }
@@ -5430,10 +5436,12 @@ function mbpList(q) {
 function sendInvite(em) {
   return sendSignInLinkToEmail(AUTH, em, { url: location.origin + location.pathname + (EMU ? '?emu' : ''), handleCodeInApp: true });
 }
-function mbsave(email) {
+function mbsave(email, sure) {
   if (!email && atLimit()) { askConfirm('Limit reached', esc(limitMsg()), 'OK', function () {}); return; }
   var e = (email || $('#mb-email').value).trim().toLowerCase();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) return toast('Enter a valid email');
+  var twin = !sure && PE.person ? S.members.filter(function (x) { return x.personId === PE.person && x.email !== e; })[0] : null;
+  if (twin) return askConfirm('This name already has a login', '<b>' + esc(plabel(person(PE.person))) + '</b> already signs in with ' + (isPres() ? '<span class="myem">' + esc(twin.email) + '</span>' : 'another email') + '.<br><span class="muted">Two logins for one person can leave them view only when control is switched to the other one. Add this one anyway?</span>', 'Yes, add it', function () { mbsave(email, true); });
   var rec = { email: e, role: email === PRESIDENT ? 'owner' : $('#mb-role').value, personId: PE.person || '', addedBy: EMAIL, at: Date.now() };
   var old = S.members.filter(function (x) { return x.email === e; })[0]; if (old && old.signature) rec.signature = old.signature;
   var mb = OWNERVIEW && isPres() ? _writeBatch(DB) : writeBatch(DB);   /* the owner can change who has access in any workplace, even while only looking inside it */
@@ -5952,20 +5960,51 @@ function whoList(q) {
 }
 
 /* ---------- take control: the president (any time) or an admin (from whoever is in control) ---------- */
+function dupMark(m) { return m.personId && S.members.filter(function (x) { return x.personId === m.personId; }).length > 1 ? '<div class="muted" style="font-size:12px">2 logins: ' + esc((m.email.split('@')[0]).slice(0, 4)) + '…</div>' : ''; }
+function tcSame() {   /* a member on the shift that is running may take control from whoever holds it (not the president or an admin: they have their own way) */
+  var st = S.state, p = myPerson(); return !!(st && st.controlEmail && st.controlEmail !== EMAIL && !(S.hand && S.hand.status === 'open') && !st.pending && p && p.watch && p.watch === SH().name);
+}
+var TC = { r: '', txt: '' };
+var TCWHY = ['The switch did not work', 'They asked me to', 'They are away', 'Other'];
+function tcLimit() {   /* 2 takeovers per person in any 10 minutes: when is the next one allowed (a time), or 0 */
+  var st = S.state, x = st && st.tc && st.tc[EMAIL]; if (!x || !x.since || !(x.n >= 2)) return 0;
+  var t = x.since.toMillis ? x.since.toMillis() : x.since; return Date.now() - t < 6e5 ? t + 6e5 : 0;
+}
 function tcAsk() {
   var st = S.state; if (!st || inControl()) return;
-  if (!isPres() && !(canAdmin() && st.controlEmail)) return toast('Only the president or an admin can take control');
   var who = st.controlName || st.controlEmail;
-  askConfirm('Take control?', (who ? '<b>' + esc(who) + '</b> is in control now and becomes view only.' : 'Nobody is in control.') + '<br><span class="muted">Cash, stock and credit stay as they are. It is recorded in History.</span>', 'Yes, take control', tcDo);
+  if (isPres() || (canAdmin() && st.controlEmail)) return askConfirm('Take control?', (who ? '<b>' + esc(who) + '</b> is in control now and becomes view only.' : 'Nobody is in control.') + '<br><span class="muted">Cash, stock and credit stay as they are. It is recorded in History.</span>', 'Yes, take control', function () { tcDo(''); });
+  if (!tcSame()) return toast('Only someone on the ' + (SH().name || 'running') + ' shift can take control');
+  var nx = tcLimit(); if (nx) return toast('You have taken control twice in the last 10 minutes. Try again at ' + hhmm(nx));
+  TC = { r: '', txt: '' }; tcSheet();
 }
-async function tcDo() {
+function tcSheet() {
+  var st = S.state, who = st.controlName || st.controlEmail, ok = TC.r && (TC.r !== 'Other' || TC.txt.trim().length >= 3);
+  modal('<h2>🛡 Take control</h2><p class="muted" style="margin-top:0"><b>' + esc(who) + '</b> is in control now and becomes view only. Cash, stock and credit stay as they are. It is recorded in History, and ' + esc(who) + ' will see why.</p><div class="f"><label>Why are you taking control? *</label><div class="list">' +
+    TCWHY.map(function (w) { return '<div data-act="tcreason" data-v="' + esc(w) + '" style="cursor:pointer"><div class="grow"><b>' + esc(w) + '</b></div>' + (TC.r === w ? '<span class="pill">✓</span>' : '') + '</div>'; }).join('') + '</div></div>' +
+    (TC.r === 'Other' ? '<div class="f"><label>Type the reason</label><input id="tc-txt" maxlength="80" placeholder="A few words" value="' + esc(TC.txt) + '"></div>' : '') +
+    '<button class="btn red block" data-act="tcgo"' + (ok ? '' : ' disabled') + '>Take control</button><button class="btn sec block" data-act="close" style="margin-top:10px">Cancel</button>');
+}
+async function tcDo(why) {
   var st = S.state; if (!st) return; SELF = Date.now();
   try {
     var b = writeBatch(DB); newEv(); var from = st.controlName || st.controlEmail || 'nobody';
-    mkEvent(b, 'takeover', null, 0, 0, { name: 'Control taken', note: myName() + ' took control from ' + from, from: st.controlEmail || '' }); DAYQ = [];
+    mkEvent(b, 'takeover', null, 0, 0, { name: 'Control taken', note: myName() + ' took control from ' + from + (why ? ' · ' + why : ''), from: st.controlEmail || '', why: why || '' }); DAYQ = [];
     var u = { controlEmail: EMAIL, controlName: myName() }; if (isPres()) u.pending = '';
-    b.update(ref('shop/state'), u); await b.commit(); toast('You are in control');
+    if (why) {   /* a member's takeover is counted, so nobody can bounce control back and forth */
+      var old = st.tc && st.tc[EMAIL], t = old && old.since ? (old.since.toMillis ? old.since.toMillis() : old.since) : 0, fresh = !old || Date.now() - t >= 6e5;
+      var tc = Object.assign({}, st.tc || {}); tc[EMAIL] = fresh ? { n: 1, since: serverTimestamp() } : { n: old.n + 1, since: old.since }; u.tc = tc;
+    }
+    if (why && PRESIDENT && PRESIDENT !== EMAIL) b.set(ref('notices/tc_' + Date.now() + '_' + EMAIL.replace(/[^a-z0-9]/g, '')), { kind: 'takeover', toEmail: PRESIDENT, read: false, at: Date.now(), byName: myName(), fromName: from, why: why, sid: st.shift && st.shift.sid || '', handoverId: '' });
+    b.update(ref('shop/state'), u); await b.commit(); closeModal(); toast('You are in control');
   } catch (e) { console.error(e); toast(errText(e)); }
+}
+function tcAckGet() { try { return +localStorage.getItem('sw.tcack.' + PID) || 0; } catch (x) { return 0; } }
+function tcLostHtml() {   /* the person who lost control is told why, on top of every page, until they tap Got it */
+  var ack = tcAckGet(), e = (S.log || []).filter(function (x) { return x.type === 'takeover' && x.from === EMAIL && x.by !== EMAIL && x.t > ack; }).sort(function (a, b) { return b.t - a.t; })[0];
+  if (!e) return '';
+  var w = whoOf(e.by).name;   /* the owner shows as a plain member, never as the president */
+  return '<div class="card" style="background:var(--exp-bg);border-left:3px solid var(--exp)"><b style="color:var(--exp)">🛡 ' + esc(w) + ' took control from you</b><div style="margin:4px 0 8px">' + hhmm(e.t) + (e.why ? ' · Reason: ' + esc(e.why) : '') + '<br><span class="muted">You are view only. Everything you sold is still on the shift.</span></div><button class="btn sm" data-act="tcgot" data-t="' + e.t + '">Got it</button></div>';
 }
 
 /* ---------- switch operator: pass the app to another member on the same shift, no handover ---------- */
@@ -5977,7 +6016,7 @@ function swList(q) {
   var h = '', last = null;
   rows.forEach(function (r) {
     if (r.same !== last) { h += '<div class="sec-h">' + (r.same ? 'This watch (' + esc(wk) + ')' : 'Other members') + '</div>'; last = r.same; }
-    h += '<div data-act="swpick" data-id="' + esc(r.m.email) + '"><div class="grow"><b>' + esc(r.label) + '</b></div>' + (r.p ? wsw(r.p.watch) : '') + '</div>';
+    h += '<div data-act="swpick" data-id="' + esc(r.m.email) + '"><div class="grow"><b>' + esc(r.label) + '</b>' + (isPres() ? '<div class="muted" style="font-size:12px"><span class="myem">' + esc(r.m.email) + '</span></div>' : dupMark(r.m)) + '</div>' + (r.p ? wsw(r.p.watch) : '') + '</div>';
   });
   return h || '<div class="empty">No one else has access yet.</div>';
 }
@@ -8309,6 +8348,9 @@ document.addEventListener('click', function (e) {
   else if (a === 'pnpyes' || a === 'pnpno') { var pp = $('#pnp'); if (pp) pp.remove(); if (a === 'pnpyes') pnAsk(); }
   else if (a === 'instlater') { var ip2 = $('#instp'); if (ip2) ip2.remove(); try { localStorage.setItem('sw.instLater', String(Date.now())); } catch (x) {} render(); }
   else if (a === 'tcask') tcAsk();
+  else if (a === 'tcreason') { TC.r = b.dataset.v; tcSheet(); }
+  else if (a === 'tcgo') { if (TC.r === 'Other') TC.txt = ($('#tc-txt') || {}).value || TC.txt; if (TC.r && (TC.r !== 'Other' || TC.txt.trim().length >= 3)) tcDo(TC.r === 'Other' ? TC.txt.trim() : TC.r); }
+  else if (a === 'tcgot') { try { localStorage.setItem('sw.tcack.' + PID, String(+b.dataset.t || Date.now())); } catch (x) {} render(); }
   else if (a === 'updgo') updNow();
   else if (a === 'updcheck') checkUpdate(true);
   else if (a === 'rulescheck') rulesCheck();
@@ -8430,6 +8472,7 @@ document.addEventListener('change', function (e) { if (e.target && e.target.clas
 document.addEventListener('change', function (e) { if (e.target && e.target.dataset && e.target.dataset.of && OFF) { OFF[e.target.dataset.of] = e.target.value; offsetDraw(); } });
 document.addEventListener('input', function (e) {
   var t = e.target;
+  if (t.id === 'tc-txt') { TC.txt = t.value; var gb = $('[data-act=tcgo]'); if (gb) gb.disabled = t.value.trim().length < 3; }
   if (t.id && /^rx-(cash|c\d+|g\d+)$/.test(t.id)) rxProg();
   if (t.id === 'ni-unit' || t.id === 'sd-unit') { unitSync(t.id.slice(0, 2)); return; }
   if (t.dataset && t.dataset.wz && WZ) { wzInput(t); return; }
