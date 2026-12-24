@@ -336,7 +336,7 @@ function writeBatch(db) {
   }
   var f = { set: function () { return f; }, update: function () { return f; }, delete: function () { return f; }, commit: function () { return Promise.reject(VIEWERR()); } }; return f;
 }
-var APP_VERSION = '4.68', RULES_VERSION = '2.51';   /* shown in Settings; the deploy zip and the rules file carry the same numbers */
+var APP_VERSION = '4.69', RULES_VERSION = '2.51';   /* shown in Settings; the deploy zip and the rules file carry the same numbers */
 /* ---------- the workplace settings (places/{pid}/config/main); until it is read, Couva's own values are used ---------- */
 var DEFAULT_CFG = {
   shifts: [{ name: 'Black', color: '#14181C' }, { name: 'White', color: '#FFFFFF' }, { name: 'Blue', color: '#1F6FA8' }, { name: 'Red', color: '#C7361F' }],
@@ -1976,6 +1976,7 @@ function shDetail(id) {
   $('#modal').insertAdjacentHTML('beforeend', xHead('<span style="color:var(--exp)">Shortage · ' + esc(x.wk) + ' watch</span>') + '<div class="card sum" style="box-shadow:none;padding:8px 14px 10px"><div><span>Shift</span><b>' + esc(x.shiftDate) + ' ' + esc(HL(x.shiftHalf)) + '</b></div><div><span>Handed over by</span><b>' + esc(x.fromName) + (x.fromWatch && x.fromWatch !== x.wk ? '<div class="muted" style="font-weight:500">' + esc(x.fromWatch) + ' watch, visiting</div>' : '') + '</b></div><div><span>Received by</span><b>' + esc(x.toName) + '</b></div>' + (x.cashExpected != null && x.cashExpected !== x.cashHanded ? '<div><span>Cash expected (from the sales)</span><b>' + money(x.cashExpected) + '</b></div>' : '') + '<div><span>Cash handed over (counted by the outgoing shift)</span><b>' + money(x.cashHanded) + '</b></div><div><span>Cash counted</span><b>' + money(x.cashCounted) + '</b></div>' +
     (x.cashShort ? '<div><span>Cash short</span><b class="bad">' + money(x.cashShort) + '</b></div>' : '') + (x.cashOver ? '<div><span>Cash over</span><b>' + money(x.cashOver) + '</b></div>' : '') + (x.itemsValue ? '<div><span>Stock short (selling price)</span><b class="bad">' + money(x.itemsValue) + '</b></div>' : '') + '<div class="t"><span>Total short</span><span>' + money(x.total) + '</span></div></div>' + (x.fromWatch && x.fromWatch !== x.wk ? '<div class="muted" style="margin-bottom:8px">Recorded against the <b style="color:var(--ink)">' + esc(x.wk) + ' watch</b>, which was on duty.</div>' : '') + ((x.trail || []).length ? '<div class="muted" style="margin-bottom:8px">Held control this shift: ' + (function () { var seen = {}, out = []; x.trail.forEach(function (t) { [[t.from, t.fromWk], [t.to, t.toWk]].forEach(function (q) { if (q[0] && !seen[q[0]]) { seen[q[0]] = 1; out.push('<b style="color:var(--ink)">' + esc(q[0]) + '</b>' + (q[1] ? ' (' + esc(q[1]) + ')' : '')); } }); }); return out.join(', '); })() + '.</div>' : '') +
     (it ? '<table><tr><th>Item</th><th>Handed</th><th>Counted</th><th>Value</th></tr>' + it + '</table>' : '') +
+    ((x.cancels || []).length ? '<div class="muted" style="margin-top:8px">' + x.cancels.map(function (c) { return '✓ ' + c.n + ' extra ' + esc(c.over) + ' cancelled ' + c.n + ' missing ' + esc(c.short) + ' (same price). Not charged.'; }).join('<br>') + '</div>' : '') + (x.overItems ? '<div class="muted" style="margin-top:6px">' + money(x.overItems) + ' of the cash over is for extra items found while the cash was correct.</div>' : '') +
     ((x.corrections || []).length ? '<div class="card" style="margin-top:10px;box-shadow:none;background:var(--soft)"><b>Corrected</b>' + x.corrections.map(function (c) { return '<div class="muted" style="margin-top:4px"><b style="color:var(--ink)">' + esc(c.byName || '') + '</b> · ' + new Date(c.at).toLocaleDateString([], { day: 'numeric', month: 'short' }) + ': total ' + money(c.before.total) + ' → ' + money(c.after.total) + '<br>' + esc(c.reason) + '</div>'; }).join('') + '</div>' : '') +
     (inControl() ? '<div class="row" style="margin-top:10px"><button class="btn green grow" data-act="shrepay" data-id="' + esc(id) + '">💵 Record repayment</button>' + (canAdmin() ? '<button class="btn sec grow" data-act="shfix" data-id="' + esc(id) + '">✎ Correct counts</button>' : '') + '</div>' : '<div class="muted" style="margin-top:10px">To settle this, someone in control records the repayment here. The person does not need to be present.</div>') +
     '</div></div>');
@@ -1994,7 +1995,7 @@ function shFixForm(id) {
     '<button class="btn block" data-act="shfixgo" data-id="' + esc(id) + '">Review the correction</button><button class="btn sec block" data-act="cno" style="margin-top:10px">Cancel</button></div></div>');
 }
 function shFixCalc(x) {
-  var exp = x.cashExpected != null ? x.cashExpected : x.cashHanded, cc = num(FX.cash), cs = cc < exp ? r2(exp - cc) : 0, co = cc > exp ? r2(cc - exp) : 0, iv = 0, items = [];
+  var exp = x.cashExpected != null ? x.cashExpected : x.cashHanded, cc = num(FX.cash), cs = cc < exp ? r2(exp - cc) : 0, co = cc > exp ? r2(cc - exp) : 0, iv = 0, items = []; if (cc >= exp && x.overItems) co = r2(co + x.overItems);
   (x.items || []).forEach(function (i, k) { var c = Math.max(0, Math.floor(num(FX.items[k]))), sh = Math.max(0, i.handed - c); if (sh > 0) { var v = r2(sh * i.price * (i.kind === 'cage' ? (i.per || 1) : 1)); iv += v; items.push({ name: i.name, kind: i.kind, handed: i.handed, counted: c, short: sh, price: i.price, per: i.per, value: v }); } });
   return { cashCounted: cc, cashShort: cs, cashOver: co, items: items, itemsValue: r2(iv), total: r2(cs + iv) };
 }
@@ -5805,17 +5806,34 @@ function rxReview() {   /* before accepting: the differences, and what is record
     askConfirm('Accept this handover after a gap?', '<div class="gapA ' + gsum.cls + '" style="border-radius:14px;padding:10px 12px">' + gsum.html + '</div><br><span class="muted">' + esc(h.shift.name) + '\'s handover is assumed correct. Anything sold or short is recorded against the ' + esc(RXGAP.gw) + ' shift. You start the ' + esc(RXGAP.rwk) + ' shift.</span>', 'Yes, accept & take control', function () { RXOK = true; rxAccept(); });
     return true;
   }
-  var cashC = num($('#rx-cash').value), expC = typeof h.computed === 'number' ? h.computed : h.cash, L = [], ups = [], sVal = 0;
+  var cashC = num($('#rx-cash').value), expC = typeof h.computed === 'number' ? h.computed : h.cash, L = [], P = rxPlan(h, cashC, expC), W = esc(h.shift.name);
   if (cashC !== h.cash) L.push('Cash: counted <b>' + money(cashC) + '</b>, handed over ' + money(h.cash) + ' → <b style="color:var(--exp)">' + (cashC < h.cash ? '−' : '+') + money(Math.abs(cashC - h.cash)) + '</b>');
+  P.all.forEach(function (d) { L.push(esc(d.name) + (d.kind === 'cage' ? ' (' + esc(d.unit) + ')' : '') + ': counted ' + d.counted + ', handed over ' + d.handed + ' → <b style="color:var(--' + (d.counted < d.handed ? 'exp' : 'soon') + ')">' + (d.counted < d.handed ? '−' : '+') + Math.abs(d.counted - d.handed) + '</b>' + (d.counted < d.handed ? ' (' + money(r2((d.handed - d.counted) * d.uv)) + ')' : '')); });
+  if (!L.length && P.tot <= 0 && !(P.cashOver > 0)) return false;
+  var Z = [];
+  P.cancels.forEach(function (c) { Z.push('✓ <b>' + c.n + ' extra ' + esc(c.over) + '</b> cancel' + (c.n === 1 ? 's' : '') + ' <b>' + c.n + ' missing ' + esc(c.short) + '</b> (' + money(c.uv) + ' each). Nothing is charged for these.'); });
+  if (P.tot > 0) Z.push('• <b>' + money(P.tot) + ' shortage</b> is recorded against the ' + W + ' shift.' + (expC > h.cash ? ' It includes ' + money(r2(expC - h.cash)) + ' the outgoing shift already counted short.' : ''));
+  if (P.itemsOver > 0) Z.push('• <b>' + money(P.itemsOver) + ' cash over</b> goes to the ' + W + ' shift, the one that handed over, not to yours: ' + P.overLeft.map(function (o) { return o.left + ' extra ' + esc(o.name); }).join(', ') + '. The cash is correct, so the money for them is already in the box. It can pay a shortage later.');
+  if (P.cashOverCash > 0) Z.push('• <b>' + money(P.cashOverCash) + ' cash over</b> (more cash than expected) goes to the ' + W + ' shift.');
+  if (P.noted.length) Z.push('• ' + P.noted.map(function (o) { return o.left + ' extra ' + esc(o.name); }).join(', ') + ' is only noted. It is not cash over, because ' + (P.cashShort > 0 ? 'the cash is short.' : 'something else is short. If it was a mix-up, correct the counts afterwards.'));
+  Z.push('• The numbers you counted become the stock for your shift.');
+  askConfirm('Accept this handover?', (L.length ? '<b style="color:var(--exp)">' + L.length + (L.length === 1 ? ' difference' : ' differences') + '</b><br>' + L.join('<br>') + '<br><br>' : '') + '<b>What happens when you accept</b><br>' + Z.join('<br>'), 'Yes, accept & take control', function () { RXOK = true; rxAccept(); });
+  return true;
+}
+function rxPlan(h, cashC, expC) {   /* what accepting does with the differences: the same price cancels (a mix-up), the rest is a shortage; an extra with the cash correct is cash over for the giving shift */
+  var sh = [], ov = [], all = [];
   h.items.forEach(function (i, k) {
     var ce = $('#rx-c' + k), ge = $('#rx-g' + k), c = ce ? Math.max(0, Math.floor(num(ce.value))) : 0, g = itStore(i) && ge ? Math.max(0, Math.floor(num(ge.value))) : 0;
-    if (c !== i.stock) { var v1 = c < i.stock ? r2((i.stock - c) * i.price) : 0; sVal += v1; L.push(esc(i.name) + ': counted ' + c + ', handed over ' + i.stock + ' → <b style="color:var(--' + (c < i.stock ? 'exp' : 'soon') + ')">' + (c < i.stock ? '−' : '+') + Math.abs(c - i.stock) + '</b>' + (v1 ? ' (' + money(v1) + ')' : '')); if (c > i.stock) ups.push(esc(i.name) + ' +' + (c - i.stock)); }
-    if (itStore(i) && g !== i.cage) { var v2 = g < i.cage ? r2((i.cage - g) * (i.per || 1) * i.price) : 0; sVal += v2; L.push(esc(i.name) + ' (' + esc(i.unit || 'case') + '): counted ' + g + ', handed over ' + i.cage + ' → <b style="color:var(--' + (g < i.cage ? 'exp' : 'soon') + ')">' + (g < i.cage ? '−' : '+') + Math.abs(g - i.cage) + '</b>' + (v2 ? ' (' + money(v2) + ')' : '')); if (g > i.cage) ups.push(esc(i.name) + ' (' + esc(i.unit || 'case') + ') +' + (g - i.cage)); }
+    var add = function (key, kind, handed, counted, uv) {
+      if (counted === handed) return; var d = { key: key, name: i.name, kind: kind, unit: i.unit || 'case', handed: handed, counted: counted, uv: uv, price: i.price, per: i.per, left: Math.abs(counted - handed), canc: 0 }; all.push(d); (counted < handed ? sh : ov).push(d);
+    };
+    add(k + 'f', i.shelf ? 'shelf' : 'fridge', i.stock, c, i.price);
+    if (itStore(i)) add(k + 'c', 'cage', i.cage, g, r2((i.per || 1) * i.price));
   });
-  var tot = r2((cashC < expC ? expC - cashC : 0) + sVal);
-  if (!L.length && tot <= 0) return false;
-  askConfirm('Accept this handover?', (L.length ? '<b style="color:var(--exp)">' + L.length + (L.length === 1 ? ' difference' : ' differences') + '</b><br>' + L.join('<br>') + '<br><br>' : '') + '<span class="muted">' + (tot > 0 ? 'This is recorded as a <b>' + money(tot) + ' shortage</b> against the ' + esc(h.shift.name) + ' shift.' + (expC > h.cash ? ' It includes ' + money(r2(expC - h.cash)) + ' the outgoing shift already counted short.' : '') : 'No shortage is recorded.') + (ups.length ? ' ' + ups.join(', ') + ' is noted but is not a shortage.' : '') + '</span>', 'Yes, accept & take control', function () { RXOK = true; rxAccept(); });
-  return true;
+  var cancels = [];
+  sh.forEach(function (s) { ov.forEach(function (o) { if (s.left > 0 && o.left > 0 && r2(s.uv) === r2(o.uv)) { var n = Math.min(s.left, o.left); s.left -= n; o.left -= n; s.canc += n; o.canc += n; cancels.push({ n: n, short: s.name, over: o.name, uv: s.uv }); } }); });
+  var sVal = r2(sh.reduce(function (a, d) { return a + d.left * d.uv; }, 0)), overLeft = ov.filter(function (o) { return o.left > 0; }), extra = r2(overLeft.reduce(function (a, o) { return a + o.left * o.uv; }, 0)), cashShort = cashC < expC ? r2(expC - cashC) : 0, cashOverCash = cashC > expC ? r2(cashC - expC) : 0, fine = cashC >= expC && sVal <= 0;   /* extras only become cash over when nothing is short: otherwise it may be a mix-up for the president to correct */
+  return { all: all, sh: sh, ov: ov, cancels: cancels, sVal: sVal, cashShort: cashShort, tot: r2(cashShort + sVal), cashOverCash: cashOverCash, overLeft: overLeft, itemsOver: fine ? extra : 0, noted: fine ? [] : overLeft, cashOver: r2(cashOverCash + (fine ? extra : 0)) };
 }
 function rxHidden(h, v) {   /* the places that were handed over as 0 and are not listed */
   var out = []; h.items.forEach(function (i, k) { if (!rxShow(v, 'c', k, i)) out.push(['c' + k, esc(i.name) + (i.shelf ? ' (shelf)' : ' (fridge)')]); if (itStore(i) && !rxShow(v, 'g', k, i)) out.push(['g' + k, esc(i.name) + ' (cage)']); });
@@ -5887,16 +5905,16 @@ function rxAccept2() {
   var hd = String(h.shift.date || '').split('/'), sday = hd.length === 3 ? hd[2] + '-' + hd[1] + '-' + hd[0] : '';   /* the shortage belongs to the shift that handed over, on that shift's date */
   var GP = rxGap(h), gap = GP.on ? GP : null, gwk = gap ? gap.gw : h.shift.name, gday = gap ? dkey(gap.G.day) : sday, gsales = 0, diffs = [], RI = {}, cashC = num($('#rx-cash').value), c0 = (gap || (GP.early && GP.R) || (GP.R && GP.rwk && GP.rwk !== GP.cw)) ? { name: GP.rwk, half: CFG.periods[GP.R.i].key, date: dstr(GP.R.day) } : currentShift(), same = rxSame(h), cur = S.state.shift, expC0 = typeof h.computed === 'number' ? h.computed : h.cash,
     ns = same ? Object.assign({}, cur, { received: r2((cur.received || 0) + cashC - expC0), counted: '', mode: 'person', tos: [] }) : newShift(c0, cashC), b = diagBatch(writeBatch(DB)); DAYQ = []; if (!same) ns.storedIn = storedTotal(); ns.prevEmail = h.fromEmail || ''; ns.prevName = h.fromName || '';   /* a same-shift handover keeps the shift: same id, the cash count difference goes into what the shift started with */
-  var rcf = [];
+  var rcf = [], PL = gap ? null : rxPlan(h, cashC, expC0), pcan = {}; if (PL) PL.all.forEach(function (d) { pcan[d.key] = d.canc; });   /* what cancels between two items of the same price is not charged */
   h.items.forEach(function (i, k) {
     var it = item(i.id); if (!it) return;
     var c = $('#rx-c' + k) ? Math.max(0, Math.floor(num($('#rx-c' + k).value))) : 0, g = itStore(i) && $('#rx-g' + k) ? Math.max(0, Math.floor(num($('#rx-g' + k).value))) : 0;   /* an item handed over as 0 has no box: counted as 0 */
     if (c !== i.stock) {
       diffs.push(i.name + ': counted ' + c + ', handover said ' + i.stock);
       if (gap && c < i.stock) { var sv = r2((i.stock - c) * i.price); gsales += sv; rawEv(b, { t: Date.now(), type: 'count', item: i.id, items: [i.id], name: i.name, qty: i.stock - c, amt: sv, sid: ns.sid, by: EMAIL, byName: myName(), expireAt: EXP(), wk: gwk, dly: 1, day: gday, cogs: r2((i.stock - c) * (it.cost || 0)), nc: it.cost ? 0 : 1, from: i.stock, to: c, price: i.price, su: true, gap: true }); }   /* after a gap the missing items were sold: kept as the skipped shift's sales (su: not in the new shift's own totals) */
-      else rawEv(b, { t: Date.now(), type: 'adjust', item: i.id, items: [i.id], name: i.name, qty: c - i.stock, amt: 0, sid: ns.sid, by: EMAIL, byName: myName(), expireAt: EXP(), wk: gwk, ho: true, dly: 1, day: gday, cogs: c < i.stock ? r2((i.stock - c) * (it.cost || 0)) : 0 });
+      else rawEv(b, { t: Date.now(), type: 'adjust', item: i.id, items: [i.id], name: i.name, qty: c - i.stock, amt: 0, sid: ns.sid, by: EMAIL, byName: myName(), expireAt: EXP(), wk: gwk, ho: true, dly: 1, day: gday, cogs: c < i.stock ? r2(Math.max(0, i.stock - c - (pcan[k + 'f'] || 0)) * (it.cost || 0)) : 0 });
     }
-    if (g !== i.cage) { diffs.push(i.name + ' (cage): counted ' + g + ' ' + unitPl(i.unit || 'case', 2) + ', handover said ' + i.cage); rawEv(b, { t: Date.now(), type: 'cageadj', item: i.id, items: [i.id], name: i.name, qty: g - i.cage, amt: 0, sid: ns.sid, by: EMAIL, byName: myName(), expireAt: EXP(), wk: gwk, ho: true, dly: 1, day: gday, cogs: g < i.cage ? r2((i.cage - g) * per(it) * (it.cost || 0)) : 0 }); }
+    if (g !== i.cage) { diffs.push(i.name + ' (cage): counted ' + g + ' ' + unitPl(i.unit || 'case', 2) + ', handover said ' + i.cage); rawEv(b, { t: Date.now(), type: 'cageadj', item: i.id, items: [i.id], name: i.name, qty: g - i.cage, amt: 0, sid: ns.sid, by: EMAIL, byName: myName(), expireAt: EXP(), wk: gwk, ho: true, dly: 1, day: gday, cogs: g < i.cage ? r2(Math.max(0, i.cage - g - (pcan[k + 'c'] || 0)) * per(it) * (it.cost || 0)) : 0 }); }
     RI[i.id] = { stock: c, cage: g }; rcf[2 * k] = c; rcf[2 * k + 1] = g;
     b.update(ref('items/' + i.id), same ? { stock: c, cage: g } : { stock: c, cage: g, open: c, cageOpen: g });
   });
@@ -5905,12 +5923,14 @@ function rxAccept2() {
   h.items.forEach(function (i, k) {   /* items the receiver found short, valued at the selling price */
     var it = item(i.id); if (!it) return;
     var c = RI[i.id] ? RI[i.id].stock : i.stock, g = RI[i.id] ? RI[i.id].cage : i.cage;
-    if (c < i.stock && !gap) { var v = r2((i.stock - c) * i.price); sIt.push({ name: i.name, kind: i.shelf ? 'shelf' : 'fridge', handed: i.stock, counted: c, short: i.stock - c, price: i.price, value: v }); sVal += v; }
-    if (itStore(i) && g < i.cage) { var v2 = r2((i.cage - g) * (i.per || 1) * i.price); sIt.push({ name: i.name, kind: 'cage', handed: i.cage, counted: g, short: i.cage - g, price: i.price, value: v2 }); sVal += v2; }
+    var cn1 = pcan[k + 'f'] || 0, cn2 = pcan[k + 'c'] || 0;
+    if (c < i.stock && !gap && i.stock - c - cn1 > 0) { var v = r2((i.stock - c - cn1) * i.price); sIt.push(Object.assign({ name: i.name, kind: i.shelf ? 'shelf' : 'fridge', handed: i.stock, counted: c, short: i.stock - c - cn1, price: i.price, value: v }, cn1 ? { cancelled: cn1 } : {})); sVal += v; }
+    if (itStore(i) && g < i.cage && i.cage - g - cn2 > 0) { var v2 = r2((i.cage - g - cn2) * (i.per || 1) * i.price); sIt.push(Object.assign({ name: i.name, kind: 'cage', handed: i.cage, counted: g, short: i.cage - g - cn2, price: i.price, value: v2 }, cn2 ? { cancelled: cn2 } : {})); sVal += v2; }
   });
-  var expC = gap ? r2(h.cash + gsales) : typeof h.computed === 'number' ? h.computed : h.cash, cShort = cashC < expC ? r2(expC - cashC) : 0, cOver = cashC > expC ? r2(cashC - expC) : 0, sTot = r2(cShort + sVal), sdate = gap ? dstr(gap.G.day) : h.shift.date, shalf = gap ? CFG.periods[gap.G.i].key : h.shift.half, dd = String(sdate || '').split('/');
+  var expC = gap ? r2(h.cash + gsales) : typeof h.computed === 'number' ? h.computed : h.cash, cShort = cashC < expC ? r2(expC - cashC) : 0, cOver = cashC > expC ? r2(cashC - expC) : 0, cOverItems = !gap && PL ? PL.itemsOver : 0, sTot = r2(cShort + sVal), sdate = gap ? dstr(gap.G.day) : h.shift.date, shalf = gap ? CFG.periods[gap.G.i].key : h.shift.half, dd = String(sdate || '').split('/');
+  cOver = r2(cOver + cOverItems);   /* an extra with the cash correct is cash over for the shift that handed over */
   var shDoc = null;
-  if (sTot > 0 || cOver > 0) b.set(ref('shortages/' + S.state.pending), shDoc = Object.assign({ handoverId: S.state.pending, at: Date.now(), wk: gwk, shiftDate: sdate, shiftHalf: shalf, month: dd.length === 3 ? dd[2] + '-' + dd[1] : dkey(new Date()).slice(0, 7), fromEmail: h.fromEmail, fromName: h.fromName, toEmail: EMAIL, toName: myName(), sid: h.shift.sid, ctl: h.ctl || [h.fromEmail], fromWatch: h.fromWatch || '', trail: h.trail || [], cashExpected: expC, cashHanded: h.cash, cashCounted: cashC, cashShort: cShort, cashOver: cOver, items: sIt, itemsValue: r2(sVal), total: sTot }, gap ? { gap: true, gapSales: r2(gsales), gapFor: h.shift.name } : {}));
+  if (sTot > 0 || cOver > 0) b.set(ref('shortages/' + S.state.pending), shDoc = Object.assign({ handoverId: S.state.pending, at: Date.now(), wk: gwk, shiftDate: sdate, shiftHalf: shalf, month: dd.length === 3 ? dd[2] + '-' + dd[1] : dkey(new Date()).slice(0, 7), fromEmail: h.fromEmail, fromName: h.fromName, toEmail: EMAIL, toName: myName(), sid: h.shift.sid, ctl: h.ctl || [h.fromEmail], fromWatch: h.fromWatch || '', trail: h.trail || [], cashExpected: expC, cashHanded: h.cash, cashCounted: cashC, cashShort: cShort, cashOver: cOver, items: sIt, itemsValue: r2(sVal), total: sTot }, cOverItems ? { overItems: cOverItems } : {}, PL && PL.cancels.length ? { cancels: PL.cancels } : {}, gap ? { gap: true, gapSales: r2(gsales), gapFor: h.shift.name } : {}));
   var gapTell = null;
   if (gap && shDoc && sTot > 0) { var gHid = S.state.pending, gTo = (S.members || []).filter(function (m) { return m.email && m.email !== EMAIL && whoOf(m.email).wk === gwk; }).map(function (m) { return m.email; }); gapTell = { hid: gHid, to: gTo, d: { handoverId: gHid, at: Date.now(), read: false, kind: 'gap', byName: myName(), wk: gwk, shiftDate: sdate, shiftHalf: shalf, total: sTot, cashShort: cShort, gapSales: r2(gsales), fromWk: h.shift.name, s: shDoc } }; }   /* v3.93: everyone on the skipped shift is told what was recorded against it, in small saves after this one (many notices in the accepting save were refused by the database) */
   var told = !!(shDoc && sTot > 0 && !gap);   /* after a gap the shortage is the skipped shift's: the giver is told it was received, not that it was short */
